@@ -17,21 +17,26 @@ function MessageList({msgList, currentMsg, error, generating, actions, highlight
 
     let newMsgList = useMemo(() => {
         let newMsgList = [], aiMsg = null;
-        for (let msg of msgList) {
+        msgList.forEach((msg, i) => {
             if (msg.role == "assistant") {
-                aiMsg = msg.extra?.tool_calls ? structuredClone(msg) : msg;
+                aiMsg = structuredClone(msg);
+                aiMsg.id = i;
                 newMsgList.push(aiMsg);
             }
             else if (msg.role == "tool" && aiMsg) {
-                let call = aiMsg.extra?.tool_calls?.find?.(c => c.id === msg.extra?.tool_call_id);
-                if (call) 
+                let call = aiMsg.toolCalls?.find?.(c => c.id === msg.callId);
+                if (call) {
                     call.result = msg.message;
+                    call.isError = msg.isError;
+                }
             }
             else {
                 aiMsg = null;
-                newMsgList.push(msg);
+                let nMsg = structuredClone(msg);
+                nMsg.id = i;
+                newMsgList.push(nMsg);
             }
-        }
+        });
         return newMsgList;
     }, [msgList]);
 
@@ -39,8 +44,9 @@ function MessageList({msgList, currentMsg, error, generating, actions, highlight
 
     let messageList = msgList.map(msg => (
         <ChatMessage 
-            key={msg.idx * 2}
+            key={msg.id * 2}
             message={msg}
+            index={msg.id}
             generating={generating}
             actions={actions}
             highlight={highlight}
@@ -62,7 +68,7 @@ function MessageList({msgList, currentMsg, error, generating, actions, highlight
 
     const curMsg = currentMsg != null ? <>
         <Divider/>
-        <ChatMessage message={currentMsg} mcpRef={mcpRef}/>
+        <ChatMessage message={currentMsg} index={2147483647} mcpRef={mcpRef}/>
     </> : "";
 
     const errorMsg = error != null ? (

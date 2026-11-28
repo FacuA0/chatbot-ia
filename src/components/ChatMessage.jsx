@@ -35,7 +35,7 @@ const markdown = markdownit({
     }
 });
 
-function ChatMessage({message, generating, actions, highlight, mcpRef}) {
+function ChatMessage({message, index, generating, actions, highlight, mcpRef}) {
     let [detailsOpen, setDetailsOpen] = useState(false);
     let [copied, setCopied] = useState(false);
     let messageRef = useRef();
@@ -75,8 +75,8 @@ function ChatMessage({message, generating, actions, highlight, mcpRef}) {
         <Accordion>
             <AccordionSummary
                 expandIcon={<ExpandMoreIcon />}
-                aria-controls={`${message.idx}-panel1-content`}
-                id={`${message.idx}-panel1-header`}>
+                aria-controls={`${index}-panel1-content`}
+                id={`${index}-panel1-header`}>
                 Razonamiento
             </AccordionSummary>
             <AccordionDetails>
@@ -85,7 +85,7 @@ function ChatMessage({message, generating, actions, highlight, mcpRef}) {
         </Accordion>
     ) : [];
 
-    const tools = message.extra?.tool_calls ? parseToolsForDisplay(message.extra.tool_calls, mcpRef) : [];
+    const tools = message.toolCalls ? parseToolsForDisplay(message.toolCalls, mcpRef) : [];
 
     //console.log("Message", Object.assign({}, message), tools.slice());
 
@@ -93,12 +93,16 @@ function ChatMessage({message, generating, actions, highlight, mcpRef}) {
         <Accordion key={tId}>
             <AccordionSummary
                 expandIcon={<ExpandMoreIcon />}
-                aria-controls={`${message.idx}-${tId}-panel2-content`}
-                id={`${message.idx}-${tId}-panel2-header`}>
-                Herramienta {tool.name}: {tool.args}
+                aria-controls={`${index}-${tId}-panel2-content`}
+                id={`${index}-${tId}-panel2-header`}>
+                <span className={tool.isError ? "toolError" : ""}>
+                    Herramienta {tool.name}: {tool.args}
+                </span>
             </AccordionSummary>
             <AccordionDetails>
-                {tool.result}
+                <span className={tool.isError ? "toolError" : ""}>
+                    {tool.result}
+                </span>
             </AccordionDetails>
         </Accordion>
     ));
@@ -111,7 +115,7 @@ function ChatMessage({message, generating, actions, highlight, mcpRef}) {
             icon={!copied ? CopyIcon : CheckIcon} />
         <SmallIconButton
             title="Regenerar"
-            onClick={() => actions.regenerateSince(message.idx)}
+            onClick={() => actions.regenerateSince(index)}
             disabled={generating}
             icon={ReplayIcon} />
     </>) : message.role == "user" ? (<>
@@ -121,7 +125,7 @@ function ChatMessage({message, generating, actions, highlight, mcpRef}) {
             icon={!copied ? CopyIcon : CheckIcon} />
         <SmallIconButton
             title="Editar"
-            onClick={() => actions.editMessage(message.idx)}
+            onClick={() => actions.editMessage(index)}
             disabled={generating}
             icon={EditIcon} />
     </>) : (<></>));
@@ -145,7 +149,7 @@ function ChatMessage({message, generating, actions, highlight, mcpRef}) {
         </ModalBox>
     </> : null;
 
-    const highlighted = highlight === message.idx;
+    const highlighted = highlight === index;
 
     useEffect(() => {
         messageRef.current.innerHTML = htmlMsg;

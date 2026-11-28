@@ -142,6 +142,10 @@ p {
   word-break: break-word;
 }
 
+.msg-div .toolError {
+    color: #D22;
+}
+
 /*
  * <ActionLink> component
  */

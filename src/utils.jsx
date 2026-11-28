@@ -31,9 +31,8 @@ async function queryOpenAIEndpoint(chat, config, mcpRef, updateCurrent, abort) {
         if (msg.role == "assistant") {
             return [{
                 role: msg.role,
-                content: msg.message,
-                ...msg.extra
-            }, ...(msg.extra?.tool_calls?.map?.(c => ({
+                content: msg.message
+            }, ...(msg.toolCalls?.map(c => ({
                 type: "function_call",
                 name: c.function.name,
                 arguments: c.function.arguments,
@@ -44,13 +43,12 @@ async function queryOpenAIEndpoint(chat, config, mcpRef, updateCurrent, abort) {
             return {
                 type: "function_call_output",
                 output: msg.message,
-                call_id: msg.extra?.tool_call_id ?? ""
+                call_id: msg.callId ?? ""
             };
         }
         else return {
             role: msg.role,
-            content: msg.message,
-            ...msg.extra
+            content: msg.message
         };
     }).flat();
 
@@ -189,7 +187,9 @@ async function queryOpenAICompatEndpoint(chat, config, mcpRef, updateCurrent, ab
             ...chat.map(msg => ({
                 role: msg.role,
                 content: msg.message,
-                ...msg.extra
+                ...(msg.thinking ? {reasoning_content: msg.thinking} : {}),
+                ...(msg.toolCalls ? {tool_calls: msg.toolCalls} : {}),
+                ...(msg.callId ? {tool_call_id: msg.callId} : {})
             }))
         ],
         tools,
@@ -488,19 +488,51 @@ function openDB(db) {
             return;
         }
 
-        let dbRequest = indexedDB.open("ChatbotDB");
+        let dbRequest = indexedDB.open("ChatbotDB", 2);
         dbRequest.onerror = () => {
             rej(dbRequest.error);
         };
         dbRequest.onupgradeneeded = evt => {
-            let db = evt.target.result;
+            let db = dbRequest.result;
+            let tx = dbRequest.transaction;
+  
+            if (evt.oldVersion < 1) {
+                let store = db.createObjectStore("messages", {
+                    keyPath: "id",
+                    autoIncrement: true
+                });
+    
+                store.createIndex("chatMsgIdx", "chatIdx", {unique: true});
+            }
 
-            let store = db.createObjectStore("messages", {
-                keyPath: "id",
-                autoIncrement: true
-            });
+            // Migration, temporary
+            if (evt.oldVersion < 2) {
+                let store = tx.objectStore("messages");
 
-            store.createIndex("chatMsgIdx", "chatIdx", {unique: true});
+                let curRequest = store.openCursor();
+                curRequest.onsuccess = () => {
+                    let cursor = curRequest.result;
+                    if (!cursor) return;
+
+                    let msg = cursor.value;
+                    
+                    if (msg.message.extra?.tool_calls) {
+                        msg.message.toolCalls = msg.message.extra.tool_calls;
+                        for (let call of msg.message.toolCalls)
+                            delete call.result; // Leftover key from a bug
+                    }
+                    if (msg.message.extra?.tool_call_id)
+                        msg.message.callId = msg.message.extra.tool_call_id;
+                    if (msg.message.role == "tool")
+                        msg.message.isError = msg.message.message.startsWith("Tool error: ");
+
+                    delete msg.message.extra;
+                    delete msg.message.idx;
+
+                    cursor.update(msg);
+                    cursor.continue();
+                };
+            }
         };
         dbRequest.onsuccess = evt => {
             res(evt.target.result);
@@ -534,10 +566,10 @@ export async function getChatMessages(chat) {
     });
 }
 
-export function storeNewMessage(dbRef, chat, message) {
+export function storeNewMessage(dbRef, chat, message, msgIdx) {
     let msgsObj = {
         chatId: chat.id,
-        chatIdx: chat.id.toString().padStart(10, "0") + "-" + message.idx.toString().padStart(10, "0"),
+        chatIdx: chat.id.toString().padStart(10, "0") + "-" + msgIdx.toString().padStart(10, "0"),
         message: message
     };
 

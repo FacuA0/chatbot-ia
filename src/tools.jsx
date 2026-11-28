@@ -26,8 +26,9 @@ export function getAllTools(mcpRef) {
 
 export function parseToolsForDisplay(calls, mcpRef) {
     return calls.map(tool => {
-        let args, argsStr, result;
+        let args, argsStr, result, isError;
         result = tool.result ? tool.result : "";
+        isError = tool.isError ?? false;
         try {
             args = JSON.parse(tool.function.arguments);
             let toolObj = getTool(null, tool.function.name, mcpRef);
@@ -47,7 +48,8 @@ export function parseToolsForDisplay(calls, mcpRef) {
         return {
             name: tool.function.name,
             args: argsStr,
-            result
+            result,
+            isError
         }
     });
 }
@@ -68,9 +70,10 @@ export async function processToolCalls(config, mcpRef, calls, extra) {
 
     let toolResults = [];
     for (let promise of promises) {
+        let res = await promise.prom;
         toolResults.push({
             id: promise.id,
-            msg: await promise.prom
+            ...res
         });
     }
 
@@ -84,11 +87,17 @@ async function processToolCall(config, mcpRef, call, extra) {
         if (tool == null)
             throw new Error("Invalid tool name: " + call.function.name);
 
-        return await tool.execute(args, config, extra);
+        return {
+            msg: await tool.execute(args, config, extra),
+            isError: false
+        };
     }
     catch (err) {
         console.error(err);
-        return "Tool error: " + err.message;
+        return {
+            msg: "Tool error: " + err.message,
+            isError: true
+        };
     }
 }
 
@@ -97,7 +106,7 @@ function parseToolCallArgs(args) {
         return JSON.parse(args);
     }
     catch (err) {
-        throw new Error("Malformed JSON parameters object.");
+        throw new Error("Malformed JSON arguments object.");
     }
 }
 

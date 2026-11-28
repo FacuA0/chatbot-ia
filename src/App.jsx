@@ -52,7 +52,7 @@ function App() {
     }
 
     const editMessage = useCallback((msgIdx) => {
-        const msg = messageListRef.current.find(msg => msg.idx == msgIdx);
+        const msg = messageListRef.current[msgIdx];
         setEdition({
             idx: msgIdx,
             text: msg.message
@@ -63,14 +63,13 @@ function App() {
         let curMsgList = messageListRef.current;
         let curChat = chatRef.current;
 
-        let lastInd = curMsgList.findLastIndex(msg => msg.idx == index);
-        let prevMsgs = curMsgList.slice(0, lastInd);
+        let prevMsgs = curMsgList.slice(0, index);
         if (prevMsgs.length == 0) return;
     
         setMessageList(prevMsgs);
 
         try {
-            await deleteMessages(dbRef, curChat, curMsgList[lastInd].idx, curMsgList[curMsgList.length - 1].idx);
+            await deleteMessages(dbRef, curChat, index, curMsgList.length - 1);
         }
         catch (err) {
             setError(err);
@@ -93,7 +92,7 @@ function App() {
 
         if (lastInd < curMsgList.length) {
             try {
-                await deleteMessages(dbRef, curChat, curMsgList[lastInd].idx, curMsgList[curMsgList.length - 1].idx);
+                await deleteMessages(dbRef, curChat, lastInd, curMsgList.length - 1);
             }
             catch (err) {
                 setError(err);
@@ -141,20 +140,13 @@ function App() {
         setError(null);
     }
 
-    function addMessage(msgList, role, message, thinking, details, extra = {}) {
-        console.debug("Adding msg", message, "- think", thinking);
+    function addMessage(msgList, role, message, extra = {}) {
+        console.debug("Adding msg", message, "- think", extra.thinking);
 
-        let reasoning = thinking != null ? {reasoning_content: thinking} : {};
         let newList = [...msgList, {
-            idx: msgList.length,
             role,
             message,
-            thinking,
-            details,
-            extra: {
-                ...extra,
-                ...reasoning
-            }
+            ...extra
         }];
         //console.debug("new newlists " + JSON.stringify(msgList));
         //console.debug("added msg", message, "- think", thinking);
@@ -169,7 +161,7 @@ function App() {
             msgList = msgList.slice(0, edition.idx);
 
             try {
-                await deleteMessages(dbRef, chat, messageList[edition.idx].idx, messageList[messageList.length - 1].idx);
+                await deleteMessages(dbRef, chat, edition.idx, messageList.length - 1);
             }
             catch (err) {
                 setError(err);
@@ -191,7 +183,7 @@ function App() {
         }
         
         try {
-            await storeNewMessage(dbRef, curChat, msgList[msgList.length - 1]);
+            await storeNewMessage(dbRef, curChat, msgList[msgList.length - 1], msgList.length - 1);
         }
         catch (err) {
             setError(err);
@@ -226,25 +218,32 @@ function App() {
                 setCurMessage(null);
                 setProxyBanner(false);
 
-                let toolCallsObj = ans.toolCalls.length > 0 ? {tool_calls: ans.toolCalls} : {}
-                msgList = addMessage(msgList, "assistant", ans.message, ans.thinking, ans.details, toolCallsObj);
+                let { message, thinking, details, toolCalls } = ans;
+                let toolCallsObj = toolCalls.length > 0 ? { toolCalls } : {}
+                
+                msgList = addMessage(msgList, "assistant", message, {
+                    thinking,
+                    details,
+                    ...toolCallsObj
+                });
                 setMessageList(msgList);
-                await storeNewMessage(dbRef, curChat, msgList[msgList.length - 1]);
+                await storeNewMessage(dbRef, curChat, msgList[msgList.length - 1], msgList.length - 1);
 
                 //console.debug("Five ", JSON.stringify(msgList));
-                if (ans.toolCalls.length > 0 && !abort.signal.aborted) {
+                if (toolCalls.length > 0 && !abort.signal.aborted) {
                     iterate = true;
 
-                    let toolResults = await processToolCalls(curConfig, mcpRef, ans.toolCalls, {
+                    let toolResults = await processToolCalls(curConfig, mcpRef, toolCalls, {
                         abort,
                         createElicitationForm
                     });
                     
                     for (let res of toolResults) {
-                        msgList = addMessage(msgList, "tool", res.msg, null, null, {
-                            tool_call_id: res.id
+                        msgList = addMessage(msgList, "tool", res.msg, {
+                            callId: res.id,
+                            isError: res.isError
                         });
-                        await storeNewMessage(dbRef, curChat, msgList[msgList.length - 1]);
+                        await storeNewMessage(dbRef, curChat, msgList[msgList.length - 1], msgList.length - 1);
                     }
                     setMessageList(msgList);
                 }
@@ -284,13 +283,10 @@ function App() {
             let { msg, think, calls } = pendingRef.current;
             pendingRef.current = null;
             setCurMessage({
-                idx: 2147483647,
                 role: "assistant",
                 message: msg,
                 thinking: think,
-                extra: {
-                    tool_calls: calls?.map(call => structuredClone(call))
-                }
+                toolCalls: calls?.map(call => structuredClone(call))
             });
         });
     }
