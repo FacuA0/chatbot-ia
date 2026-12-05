@@ -120,6 +120,25 @@ p {
   margin-bottom: 0;
 }
 
+.msg-attachments {
+    margin: 4px 0;
+}
+
+.msg-attachments img {
+    height: 120px;
+    border-radius: 8px;
+}
+
+.msg-attachments p {
+    background-color: #0002;
+    @media (prefers-color-scheme: dark) {
+        background-color: #FFF1;
+    }
+    display: inline-block;
+    padding: 0.5em 0.8em;
+    border-radius: 8px;
+}
+
 .msg-inner-div > div.MuiAccordion-root, 
 .msg-inner-div > div.MuiAccordion-root.Mui-expanded {
   background-color: #0000;

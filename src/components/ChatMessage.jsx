@@ -13,6 +13,7 @@ import CopyIcon from '@mui/icons-material/ContentCopy';
 import CheckIcon from '@mui/icons-material/Check';
 import SmallIconButton from "./SmallIconButton";
 import { parseToolsForDisplay } from "../tools";
+import { calculateSize } from "../utils";
 import ActionLink from "./ActionLink";
 import ModalBox from "./ModalBox";
 
@@ -71,6 +72,18 @@ function ChatMessage({message, index, generating, actions, highlight, mcpRef}) {
 
     //console.log(message);
 
+    const attachments = message.attachments ? (<div className="msg-attachments">
+        {message.attachments.map((att, i) => {
+            if (att.kind == "image")
+                return <img
+                    key={i}
+                    src={att.data}
+                    alt={`${att.name} (${att.type}, ${att.size} bytes)`} />
+            
+            return <p>{att.name} ({calculateSize(att.size)})</p>
+        })}
+    </div>) : (<></>);
+    
     const thinkingAccordion = message.thinking ? (
         <Accordion>
             <AccordionSummary
@@ -169,6 +182,7 @@ function ChatMessage({message, index, generating, actions, highlight, mcpRef}) {
             <div className="msg-inner-div">
                 <p><b>{title}</b></p>
                 {thinkingAccordion}
+                {attachments}
                 <div className="message-div" ref={messageRef}></div>
                 {toolAccordions}
                 <div>

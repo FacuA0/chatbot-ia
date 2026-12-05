@@ -177,6 +177,63 @@ async function queryOpenAICompatEndpoint(chat, config, mcpRef, updateCurrent, ab
         }
     }));
 
+    let messages = chat.map(msg => {
+        let message = msg.message;
+        if (msg.attachments) {
+            let attachs = msg.attachments.map(att => {
+                if (att.kind == "text")
+                    return {
+                        type: "text",
+                        text: `<attachment type="${att.type}">\n${att.data}\n</attachment>`
+                    };
+                
+                if (att.kind == "image")
+                    return {
+                        type: "image_url",
+                        image_url: {
+                            url: att.data
+                        }
+                    };
+                
+                if (att.kind == "audio" && ["audio/wav", "audio/mpeg"].includes(att.type)) {
+                    let format = att.type == "audio/wav" ? "wav" : "mp3";
+                    return {
+                        type: "input_audio",
+                        input_audio: {
+                            data: att.data,
+                            format
+                        }
+                    };
+                }
+
+                return {
+                    type: "text",
+                    text: `<attachment type="${att.type}" invalid/>`
+                }
+            });
+
+            message = [
+                ...attachs,
+                {
+                    type: "text",
+                    text: msg.message
+                }
+            ]
+        }
+        
+        let thinking = msg.thinking ? { reasoning_content: msg.thinking } : {};
+        let toolCalls = msg.toolCalls ? { tool_calls: msg.toolCalls } : {};
+        let callId = msg.callId ? { tool_call_id: msg.callId } : {};
+        
+        return {
+            role: msg.role,
+            content: message,
+            ...thinking,
+            ...toolCalls,
+            ...callId
+        } 
+    });
+
     let opts = {
         model: config.model.id ?? "big-pickle",
         messages: [
@@ -184,13 +241,7 @@ async function queryOpenAICompatEndpoint(chat, config, mcpRef, updateCurrent, ab
                 role: "system",
                 content: "You are a helpful assistant."
             },
-            ...chat.map(msg => ({
-                role: msg.role,
-                content: msg.message,
-                ...(msg.thinking ? {reasoning_content: msg.thinking} : {}),
-                ...(msg.toolCalls ? {tool_calls: msg.toolCalls} : {}),
-                ...(msg.callId ? {tool_call_id: msg.callId} : {})
-            }))
+            ...messages
         ],
         tools,
         stream: true
@@ -373,7 +424,8 @@ export async function getModels(config) {
             id: e[0],
             name: e[1].name,
             api: e[1].provider?.npm ?? API_OPENAI_COMPATIBLE,
-            endpoint: json.kilo?.api ?? DEFAULT_ENDPOINT
+            endpoint: json.kilo?.api ?? DEFAULT_ENDPOINT,
+            attachments: e[1].modalities?.input ?? ["text"]
         }));
     
     return models;
@@ -396,7 +448,8 @@ export function getDefaultConfig() {
             id: "kilo-auto/free",
             name: "Auto Free",
             api: API_OPENAI_COMPATIBLE,
-            endpoint: DEFAULT_ENDPOINT
+            endpoint: DEFAULT_ENDPOINT,
+            attachments: ["text"]
         },
         tools,
         mcp: [],
@@ -408,14 +461,24 @@ export function getConfig() {
     let config = getDefaultConfig();
     let stored = localStorage.getItem("chatbot-ia.config");
     if (stored != null) {
-        return {
-            ...config,
-            ...JSON.parse(stored)
-        };
+        return mergeObjects(config, stored);
     }
 
     localStorage.setItem("chatbot-ia.config", JSON.stringify(config));
     return config;
+}
+
+function mergeObjects(target, source) {
+    let obj = Object.assign({}, target);
+
+    for (let key in source) {
+        if (typeof obj[key] != "object")
+            obj[key] = source[key];
+        else
+            obj[key] = mergeObjects(obj[key], source[key]);
+    }
+
+    return obj;
 }
 
 export function saveConfig(config) {
@@ -724,6 +787,17 @@ function errorMessage(body) {
         console.error(body);
         return body.slice(0, 256);
     }
+}
+
+export function calculateSize(bytes) {
+    if (bytes == 0) return "0 B";
+
+    let log = Math.log10(bytes);
+    let ind = Math.floor(log / 3);
+    let size = (bytes / Math.pow(10, ind * 3)).toFixed(2 - Math.floor(log) % 3);
+
+    let units = [" B", " KB", " MB", " GB", " TB", " PB", " EB"];
+    return size + units[ind];
 }
 
 export function setVariedInterval(func, signal, start, ...times) {

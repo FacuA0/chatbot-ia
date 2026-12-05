@@ -171,9 +171,11 @@ function App() {
 
             setEdition(null);
         }
-        
+
         //console.debug("One ", JSON.stringify(msgList));
-        msgList = addMessage(msgList, "user", text);
+        // 
+        let attachs = options.attachments ? { attachments: options.attachments } : {};
+        msgList = addMessage(msgList, "user", text, { ...attachs });
         setMessageList(msgList);
         
         let curChat = chat;
@@ -419,6 +421,7 @@ function App() {
                 stopEdit={stopEditing}
                 goToEdit={goToEdit}
                 generating={generation != null}
+                canAttach={config.model.attachments}
                 edition={edition}/>
             <AlertDialog 
                 open={proxyAlert}
