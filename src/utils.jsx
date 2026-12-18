@@ -461,7 +461,7 @@ export function getConfig() {
     let config = getDefaultConfig();
     let stored = localStorage.getItem("chatbot-ia.config");
     if (stored != null) {
-        return mergeObjects(config, stored);
+        return mergeObjects(config, JSON.parse(stored));
     }
 
     localStorage.setItem("chatbot-ia.config", JSON.stringify(config));
@@ -472,7 +472,7 @@ function mergeObjects(target, source) {
     let obj = Object.assign({}, target);
 
     for (let key in source) {
-        if (typeof obj[key] != "object")
+        if (typeof obj[key] != "object" || Array.isArray(obj[key]))
             obj[key] = source[key];
         else
             obj[key] = mergeObjects(obj[key], source[key]);

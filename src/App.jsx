@@ -237,6 +237,8 @@ function App() {
 
                     let toolResults = await processToolCalls(curConfig, mcpRef, toolCalls, {
                         abort,
+                        mcpRef,
+                        setConfig: changeConfig,
                         createElicitationForm
                     });
                     

@@ -92,8 +92,8 @@ export default class McpTool extends Tool {
                 let res = structuredClone(part.resource);
                 if (res.text && res.text.length > 32768)
                     res.text = res.text.slice(0, 32678) + "...\n\nText truncated to 32768 chars.";
-                if (res.blob && res.blob.length > 1024)
-                    res.blob = res.blob.slice(0, 1024) + "... Blob truncated to 1024 chars.";
+                if (res.blob && res.blob.length > 2048)
+                    res.blob = res.blob.slice(0, 2048) + "... Blob truncated to 2048 chars.";
 
                 return "Resource: " + JSON.stringify(res);
             }

@@ -1,10 +1,12 @@
 import CalculateNumbersTool from "./tools/calculate_numbers";
 import WebRequestTool from "./tools/web_request";
 import WebSearchTool from "./tools/web_search";
+import ManageMcpServersTool from "./tools/manage_mcp_servers";
+import ReadMcpResourcesTool from "./tools/read_mcp_resources";
 import McpTool from "./tools/mcp";
 import { getStreamedEvents } from "./utils";
 
-const defaultTools = [new CalculateNumbersTool(), new WebRequestTool(), new WebSearchTool()];
+const defaultTools = [new CalculateNumbersTool(), new WebRequestTool(), new WebSearchTool(), new ManageMcpServersTool(), new ReadMcpResourcesTool()];
 
 export function getTool(config, name, mcpRef) {
     let toolList = config ? getAvailableTools(config, mcpRef) : getAllTools(mcpRef);
@@ -135,6 +137,10 @@ export class McpServers {
     addMcpServer(config, url) {
         this.servers.push(new McpServer(config, () => this.serverChanged(), url));
         this.serverChanged();
+    }
+
+    getMcpServer(url) {
+        return this.servers.find(s => s.url == url);
     }
 
     removeMcpServer(config, i) {
