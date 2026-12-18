@@ -337,6 +337,62 @@ class McpServer {
         }
     }
 
+    async requestWithElicitation(config, method, params, headers, onElicit, signal = undefined) {
+        if (this.legacy) {
+            return this.request(config, method, params, headers, signal);
+        }
+
+        let resultType, inputResponses = {}, requestState = {};
+        let res;
+
+        do {
+            res = await this.request(config, method, {
+                ...params,
+                ...inputResponses,
+                ...requestState
+            }, headers, signal);
+
+            resultType = res.resultType;
+            if (resultType == "input_required") {
+                inputResponses = null;
+                
+                if (!res.inputRequests && res.requestState == null)
+                    throw new Error("Invalid MCP elicitation request from server: no inputRequests nor requestState present");
+
+                if (res.inputRequests) {
+                    let requests = {};
+                    for (let [formKey, req] of Object.entries(res.inputRequests)) {
+                        if (req.method != "elicitation/create") continue;
+                        if (req.params.mode == "url") continue;
+
+                        requests[formKey] = {
+                            mode: req.params.mode,
+                            message: req.params.message,
+                            schema: req.params.requestedSchema,
+                        };
+                    }
+    
+                    let resp = await onElicit(this.name, this.url, requests);
+    
+                    inputResponses = {};
+                    for (let formKey of Object.keys(requests)) {
+                        let content = resp.action == "accept" ? {content: resp.content[formKey]} : {};
+                        inputResponses[formKey] = {
+                            action: resp.action,
+                            ...content
+                        }
+                    }
+                }
+                
+                inputResponses = inputResponses ? {inputResponses} : {};
+                requestState = res.requestState ? {requestState: res.requestState} : {};
+            }
+        }
+        while (resultType == "input_required");
+
+        return res;
+    }
+
     validateTools(tools) {
         let filteredTools = [];
 

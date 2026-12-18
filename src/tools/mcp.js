@@ -17,57 +17,10 @@ export default class McpTool extends Tool {
 
     async execute(args, config, extra) {
         let name = this.toolName;
-        let resultType, inputResponses = {}, requestState = {};
-        let res;
-
-        do {
-            res = await this.server.request(config, "tools/call", {
-                name,
-                arguments: args,
-                ...inputResponses,
-                ...requestState
-            }, this.getXMcpHeadersForCall(args), extra.abort.signal);
-
-            resultType = res.resultType;
-            if (resultType == "input_required") {
-                let name = this.server.name;
-                let url = this.server.url;
-
-                let requests = {};
-                inputResponses = null;
-
-                if (!res.inputRequests && res.requestState == null)
-                    throw new Error("Invalid MCP input_required: no inputRequests nor requestState present");
-
-                if (res.inputRequests) {
-                    for (let [formKey, req] of Object.entries(res.inputRequests)) {
-                        if (req.method != "elicitation/create") continue;
-                        if (req.params.mode == "url") continue;
-
-                        requests[formKey] = {
-                            mode: req.params.mode,
-                            message: req.params.message,
-                            schema: req.params.requestedSchema,
-                        };
-                    }
-    
-                    let resp = await extra.createElicitationForm(name, url, requests);
-    
-                    inputResponses = {};
-                    for (let formKey of Object.keys(requests)) {
-                        let content = resp.action == "accept" ? {content: resp.content[formKey]} : {};
-                        inputResponses[formKey] = {
-                            action: resp.action,
-                            ...content
-                        }
-                    }
-                }
-                
-                inputResponses = inputResponses ? {inputResponses} : {};
-                requestState = res.requestState ? {requestState: res.requestState} : {};
-            }
-        }
-        while (resultType == "input_required");
+        let res = await this.server.requestWithElicitation(config, "tools/call", {
+            name,
+            arguments: args
+        }, this.getXMcpHeadersForCall(args), extra.createElicitationForm, extra.abort.signal);
 
         let content = this.getMcpContent(res.content);
 

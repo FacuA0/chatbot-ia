@@ -101,10 +101,9 @@ export default function ElicitationForm({elicitData}) {
     if (!elicitData) return null;
 
     let name = elicitData.name ? `${elicitData.name} (${elicitData.url})` : elicitData.url;
-    let title = `${name} solicita información adicional`;
 
     let requests = Object.entries(elicitData.requests);
-    let allFields = requests.map(([formKey, req]) => {
+    let allFields = requests.map(([formKey, req], reqI) => {
         let props = Object.entries(req.schema.properties);
         let fields = props.map(([fieldKey, field]) => {
             let fullKey = formKey + "-" + fieldKey;
@@ -147,6 +146,8 @@ export default function ElicitationForm({elicitData}) {
                     "date-time": "datetime-local"
                 })[field.format] ?? "text";
 
+                let doShrink = format.includes("date") ? { shrink: true } : {};
+
                 return <TextField 
                     key={fullKey}
                     id={fullKey + "-field"}
@@ -156,6 +157,7 @@ export default function ElicitationForm({elicitData}) {
                     placeholder={field.default}
                     required={required}
                     label={label}
+                    slotProps={{inputLabel: doShrink}}
                     value={getValue(formKey, fieldKey) ?? ""}
                     onChange={e => setValue(formKey, fieldKey, e.target.value)}/>;
             }
@@ -227,9 +229,11 @@ export default function ElicitationForm({elicitData}) {
                     </FormControl>;
             }
         });
+
+        let divider = reqI > 0 ? <Divider key={formKey + "- div"} /> : <></>;
     
         return <>
-            <Divider key={formKey + "- div"}/>
+            {divider}
             <p key={formKey + "- msg"}>{req.message}</p>
             {fields}
         </>
@@ -239,17 +243,22 @@ export default function ElicitationForm({elicitData}) {
         open={elicitData != null}
         onClose={dismissForm}
         id="elicitation-form"
-        title={title}>
+        title="Una herramienta solicita información adicional">
+        <p><b>Servidor MCP solicitante:</b> {name}</p>
+
+        <div id="elicit-forms-div">
+            {allFields}
+        </div>
+
         <i>No envíes contraseñas o datos sensibles por este medio.</i>
-
-        {allFields}
-
-        <Button 
-            variant="text"
-            onClick={rejectForm}>No enviar</Button>
-        <Button 
-            variant="contained"
-            disabled={!isSubmitEnabled()}
-            onClick={acceptForm}>Enviar</Button>
+        <div id="elicit-button-bar">
+            <Button 
+                variant="text"
+                onClick={rejectForm}>No enviar</Button>
+            <Button 
+                variant="contained"
+                disabled={!isSubmitEnabled()}
+                onClick={acceptForm}>Enviar</Button>
+        </div>
     </ModalBox>;
 }

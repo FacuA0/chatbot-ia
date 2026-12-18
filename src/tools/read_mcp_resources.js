@@ -42,16 +42,10 @@ export default class ReadMcpResourcesTool extends Tool {
             if (server == null)
                 throw new Error(`There's no MCP server with url "${args.server_url}"`);
 
-            let result = await server.request(config, "resources/read", {
-                uri: args.resource_uri
-            }, {}, extra.abort.signal);
+            let result = await server.requestWithElicitation(config, "resources/read", {
+                uri: args.resource_uri,
+            }, {}, extra.createElicitationForm, extra.abort.signal);
 
-            if (result.resultType == "input_required")
-                throw new Error("This read requires MCP client elicitation, not supported for resources/read.");
-
-            if (result.contents.length == 0)
-                return "The MCP server returned no resource contents (array was empty).";
-            
             let res = result.contents.map(r => {
                 r = structuredClone(r);
                 if (r.text && r.text.length > 32768)
