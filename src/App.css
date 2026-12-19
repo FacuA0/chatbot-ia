@@ -72,6 +72,26 @@ main {
   flex: 1;
 }
 
+#input-bar .MuiOutlinedInput-root::after {
+  content: "";
+  opacity: 0;
+}
+
+#input-bar .MuiOutlinedInput-root.dragging::after {
+  content: "Suelta para adjuntar archivos";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  opacity: 1;
+  background-color: #6666;
+  border-radius: 6px;
+  padding: 4px;
+  text-align: center;
+  transition: opacity 0.2s;
+}
+
 /*
  * <ChatMessage> component
  */
@@ -185,7 +205,6 @@ a.action-link:active {
 /*
  * <ElicitationForm> component
  */
-
 #elicit-forms-div {
     max-height: calc(100vh - 320px);
     overflow-y: scroll;
@@ -200,4 +219,19 @@ a.action-link:active {
     display: flex;
     justify-content: end;
     gap: 12px;
+}
+
+/*
+ * <ModalBox> component
+ */
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1em;
+}
+
+.modal-header h4 {
+    display: inline-block;
+    margin: 0;
 }

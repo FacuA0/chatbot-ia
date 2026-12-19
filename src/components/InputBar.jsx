@@ -14,6 +14,7 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
     const [promptText, setPromptText] = useState("");
     const [attachments, setAttachments] = useState([]);
     const input = useRef();
+    const inputRoot = useRef();
 
     async function sendMessage() {
         if (promptText != "" || attachments.length > 0) {
@@ -46,26 +47,21 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
         inp.type = "file";
         inp.multiple = true;
         inp.accept = getAcceptedTypes();
-        inp.onchange = () => {
-            let files = Array.from(inp.files)
-                .filter(f => f.type.startsWith("text/") || f.type.endsWith("json") ||
-                             f.type.startsWith("image/") || f.type.startsWith("audio/"));
-            
-            setAttachments([...attachments, ...files]);
-        };
+        inp.onchange = () => handleAttach(inp.files);
         inp.click();
     }
 
     function getAcceptedTypes() {
         let types = [];
         if (canAttach.includes("text")) {
+            // text/* doesn't exist, each type has to be added manually.
             types.push("text/plain");
             types.push("text/html");
             types.push("text/css");
-            types.push("text/javascript");
             types.push("text/csv");
             types.push("text/calendar");
             types.push("text/markdown");
+            types.push(".js", ".mjs");
             types.push(".xml");
             types.push(".json");
         }
@@ -77,12 +73,13 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
         return types.join(",");
     }
 
-    async function convertAttachments() {
-        return Promise.all(Array.from(attachments).map(async file => {
+    async function convertAttachments(attachs) {
+        return Promise.all(attachs.map(async file => {
             let media = file.type, kind;
-            if (media.startsWith("text/") || media.endsWith("json"))
+            if (media.startsWith("text/") || media.endsWith("json") || 
+                media.endsWith("xml") || media.endsWith("javascript"))
                 kind = "text";
-            if (media.startsWith("image/"))
+            if (media.startsWith("image/")) 
                 kind = "image";
             if (media.startsWith("audio/"))
                 kind = "audio";
@@ -114,6 +111,18 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
         }))
     }
 
+    function getAttachmentsFromEdit(attachs) {
+        return attachs.map(at => {
+            let data = at.data;
+            if (at.kind != "text") {
+                let b64 = at.data.slice(at.data.indexOf(",") + 1);
+                data = new Uint8Array(atob(b64));
+            }
+
+            return new File(data, at.name, {type: at.type});
+        });
+    }
+
     function handleKeyDown(evt) {
         if (!evt.shiftKey && evt.key == "Enter") {
             evt.preventDefault();
@@ -124,6 +133,14 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
                 sendFakeMessage();
             }
         }
+    }
+
+    function handleAttach(files) {
+        let newFiles = Array.from(files)
+            .filter(f => f.type.startsWith("text/") || f.type.endsWith("json") || f.type.endsWith("javascript") ||
+                    f.type.startsWith("image/") || f.type.startsWith("audio/"));
+        
+        setAttachments([...attachments, ...newFiles]);
     }
 
     const iconBtn = generating ? (
@@ -158,8 +175,30 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
     ) : (<></>);
 
     useEffect(() => {
+        inputRoot.current.addEventListener("dragover", e => {
+            e.preventDefault(); // restrict to files only
+            inputRoot.current.classList.add("dragging");
+        });
+        inputRoot.current.addEventListener("dragleave", e => {
+            e.preventDefault();
+            inputRoot.current.classList.remove("dragging");
+        });
+        inputRoot.current.addEventListener("drop", e => {
+            e.preventDefault();
+            inputRoot.current.classList.remove("dragging");
+
+            if (e.dataTransfer.files.length > 0) {
+                handleAttach(e.dataTransfer.files);
+            }
+        });
+    }, []);
+
+    useEffect(() => {
         if (edition != null) {
             setPromptText(edition.text);
+            if (edition.attachments)
+                setAttachments(getAttachmentsFromEdit(edition.attachments));
+
             input.current.focus();
         }
     }, [edition]);
@@ -174,6 +213,7 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
                     size='small'
                     label="Mensaje"
                     value={promptText}
+                    slotProps={{input: {ref: inputRoot}}}
                     inputRef={input}
                     onChange={e => setPromptText(e.target.value)}
                     onKeyDown={handleKeyDown}

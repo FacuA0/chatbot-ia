@@ -4,19 +4,19 @@ Simple chatbot de IA que utiliza modelos gratuitos de Kilo AI Gateway. Disponibl
 
 Incluye:
 
-- Conversación multi-turno
-- Historial de chats
-- Streaming de respuestas
-- Razonamiento de modelos
+- Conversación multi-turno.
+- Historial de chats.
+- Streaming de respuestas.
+- Razonamiento de modelos.
 - Herramientas (calculadora, consulta web, búsqueda).
+- Cliente MCP (herramientas, recursos, elicitación).
 - Exportar chat en JSON.
 
 No incluye:
 
-- MCP (todavía)
-- Otros proveedores
+- Otros proveedores o modelos pagos.
 
-Hecho utilizando React, Vite y componentes Material UI de mui.com.
+Hecho utilizando React, Vite y Material UI de mui.com.
 
 ## Instalación y desarrollo
 

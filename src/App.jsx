@@ -55,7 +55,8 @@ function App() {
         const msg = messageListRef.current[msgIdx];
         setEdition({
             idx: msgIdx,
-            text: msg.message
+            text: msg.message,
+            attachments: msg.attachments
         });
     }, []);
 

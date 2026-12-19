@@ -1,5 +1,8 @@
 import Modal from '@mui/material/Modal';
 import Box from '@mui/material/Box';
+import IconButton from '@mui/material/IconButton';
+import CloseIcon from '@mui/icons-material/Close';
+import Tooltip from '@mui/material/Tooltip';
 
 const boxStyle = {
     position: 'absolute',
@@ -23,9 +26,16 @@ function ModalBox({open, onClose, id, title, children}) {
         aria-labelledby={id + "-title"}
         disableScrollLock={true}>
         <Box sx={boxStyle}>
-            <h4 id={id + "-title"} style={{marginTop: "4px"}}>
-                {title}
-            </h4>
+            <div className="modal-header">
+                <h4 id={id + "-title"}>
+                    {title}
+                </h4>
+                <Tooltip title="Cerrar">
+                    <IconButton onClick={onClose} size='small'>
+                        <CloseIcon/>
+                    </IconButton>
+                </Tooltip>
+            </div>
             {children}
         </Box>
     </Modal>;
