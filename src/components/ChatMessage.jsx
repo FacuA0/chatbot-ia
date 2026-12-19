@@ -80,7 +80,10 @@ function ChatMessage({message, index, generating, actions, highlight, mcpRef}) {
                     src={att.data}
                     alt={`${att.name} (${att.type}, ${att.size} bytes)`} />
             
-            return <p>{att.name} ({calculateSize(att.size)})</p>
+            return <div className="msg-attach">
+                <span>{att.name}</span>
+                <span>{calculateSize(att.size)}</span>
+            </div>;
         })}
     </div>) : (<></>);
     

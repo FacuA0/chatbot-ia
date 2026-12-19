@@ -14,7 +14,7 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
     const [promptText, setPromptText] = useState("");
     const [attachments, setAttachments] = useState([]);
     const input = useRef();
-    const inputRoot = useRef();
+    const area = useRef();
 
     async function sendMessage() {
         if (promptText != "" || attachments.length > 0) {
@@ -119,7 +119,7 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
                 data = new Uint8Array(atob(b64));
             }
 
-            return new File(data, at.name, {type: at.type});
+            return new File([data], at.name, {type: at.type});
         });
     }
 
@@ -163,35 +163,42 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
 
     const attachmentBar = attachments.length > 0 ? (
         <div id='attachment-bar'>
-            <p>Adjuntos</p>
-            {attachments.map((file, i) => <p key={i}>
-                {file.name} ({calculateSize(file.size)})
-                <SmallIconButton
-                    title="Quitar"
-                    onClick={() => setAttachments(attachments.filter((_, i2) => i2 != i))}
-                    icon={CloseIcon}/>
-            </p>)}
+            <ActionLink action={() => setAttachments([])}>Limpiar adjuntos</ActionLink>
+            <div id='attachments'>
+                {attachments.map((file, i) => <div key={i}>
+                    <div className="info">
+                        <span>{file.name}</span>
+                        <span>{calculateSize(file.size)}</span>
+                    </div>
+                    <SmallIconButton
+                        title="Quitar"
+                        onClick={() => setAttachments(attachments.filter((_, i2) => i2 != i))}
+                        icon={CloseIcon}/>
+                </div>)}
+            </div>
         </div>
     ) : (<></>);
 
     useEffect(() => {
-        inputRoot.current.addEventListener("dragover", e => {
+        area.current.style.position = "relative";
+        area.current.ondragover = e => {
             e.preventDefault(); // restrict to files only
-            inputRoot.current.classList.add("dragging");
-        });
-        inputRoot.current.addEventListener("dragleave", e => {
+            area.current.classList.add("dragging");
+        };
+        area.current.ondragleave = e => {
+            if (!area.current.contains(e.relatedTarget)) {
+                area.current.classList.remove("dragging");
+            }
+        };
+        area.current.ondrop = e => {
             e.preventDefault();
-            inputRoot.current.classList.remove("dragging");
-        });
-        inputRoot.current.addEventListener("drop", e => {
-            e.preventDefault();
-            inputRoot.current.classList.remove("dragging");
+            area.current.classList.remove("dragging");
 
             if (e.dataTransfer.files.length > 0) {
                 handleAttach(e.dataTransfer.files);
             }
-        });
-    }, []);
+        };
+    }, [attachments]);
 
     useEffect(() => {
         if (edition != null) {
@@ -204,7 +211,7 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
     }, [edition]);
 
     return (
-        <div id='bottom-bar'>
+        <div id='bottom-bar' ref={area}>
             {editingBar}
             {attachmentBar}
             <div id='input-bar'>
@@ -213,7 +220,6 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
                     size='small'
                     label="Mensaje"
                     value={promptText}
-                    slotProps={{input: {ref: inputRoot}}}
                     inputRef={input}
                     onChange={e => setPromptText(e.target.value)}
                     onKeyDown={handleKeyDown}
