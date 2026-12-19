@@ -116,7 +116,7 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
             let data = at.data;
             if (at.kind != "text") {
                 let b64 = at.data.slice(at.data.indexOf(",") + 1);
-                data = new Uint8Array(atob(b64));
+                data = Uint8Array.from(atob(b64), c => c.codePointAt(0));
             }
 
             return new File([data], at.name, {type: at.type});
