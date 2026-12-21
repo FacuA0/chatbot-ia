@@ -479,10 +479,14 @@ class LegacyMcpServer {
         console.log(res);
 
         // TODO: support a few more versions
-        if (res.res.protocolVersion != "2025-11-25")
+        if (!["2025-11-25", "2025-06-18"].includes(res.res.protocolVersion))
             throw new Error("Incompatible version");
 
         let name = res.res.serverInfo?.name;
+
+        if (res.res.protocolVersion != "2025-11-25") {
+            this.mcpVersion = res.res.protocolVersion;
+        }
 
         if (res.headers.has("MCP-Session-Id")) {
             this.sessionId = res.headers.get("MCP-Session-Id");
