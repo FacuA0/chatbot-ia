@@ -39,6 +39,7 @@ const markdown = markdownit({
 function ChatMessage({message, index, generating, actions, highlight, mcpRef}) {
     let [detailsOpen, setDetailsOpen] = useState(false);
     let [copied, setCopied] = useState(false);
+    let [thinkingOpen, setThinkingOpen] = useState(false);
     let messageRef = useRef();
     let thinkingRef = useRef();
     let msgDivRef = useRef();
@@ -88,7 +89,9 @@ function ChatMessage({message, index, generating, actions, highlight, mcpRef}) {
     </div>) : (<></>);
     
     const thinkingAccordion = message.thinking ? (
-        <Accordion>
+        <Accordion expanded={thinkingOpen}
+            onChange={(_, exp) => setThinkingOpen(exp)}
+            slotProps={{transition: {unmountOnExit: true}}}>
             <AccordionSummary
                 expandIcon={<ExpandMoreIcon />}
                 aria-controls={`${index}-panel1-content`}
@@ -106,7 +109,7 @@ function ChatMessage({message, index, generating, actions, highlight, mcpRef}) {
     //console.log("Message", Object.assign({}, message), tools.slice());
 
     const toolAccordions = tools.map((tool, tId) => (
-        <Accordion key={tId}>
+        <Accordion key={tId} slotProps={{transition: {unmountOnExit: true}}}>
             <AccordionSummary
                 expandIcon={<ExpandMoreIcon />}
                 aria-controls={`${index}-${tId}-panel2-content`}
@@ -168,11 +171,18 @@ function ChatMessage({message, index, generating, actions, highlight, mcpRef}) {
     const highlighted = highlight === index;
 
     useEffect(() => {
-        messageRef.current.innerHTML = htmlMsg;
-        if (message.thinking) {
+        if (thinkingRef.current && !thinkingRef.current.innerHTML)
             thinkingRef.current.innerHTML = htmlThink;
-        }
-    }, [htmlMsg, htmlThink]);
+    }, [thinkingOpen]);
+
+    useEffect(() => {
+        if (thinkingRef.current)
+            thinkingRef.current.innerHTML = htmlThink;
+    }, [htmlThink]);
+
+    useEffect(() => {
+        messageRef.current.innerHTML = htmlMsg;
+    }, [htmlMsg]);
 
     useEffect(() => {
         if (highlighted) {

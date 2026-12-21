@@ -64,6 +64,7 @@ main {
 
 #input-bar {
   display: flex;
+  align-items: center;
   padding: 6px;
   gap: 6px;
 }
@@ -172,6 +173,31 @@ p {
   margin: revert;
 }
 
+.message-div table {
+    display: block;
+    border-collapse: collapse;
+}
+
+.message-div table tr {
+    border-top: solid 1px var(--table-border);
+}
+.message-div table thead {
+    border-bottom: solid 1px var(--table-border);
+}
+.message-div table tr:first-child {
+    border-top-width: 0;
+}
+
+.message-div table td,
+.message-div table th {
+    border-left: solid 1px var(--table-border);
+    padding: 0.3em 0.5em;
+}
+.message-div table td:first-child,
+.message-div table th:first-child {
+    border-left-width: 0;
+}
+
 .message-div > * {
   max-width: 100%;
   overflow-x: auto;
@@ -182,7 +208,7 @@ p {
 }
 
 .message-div > *:last-child {
-  margin-bottom: 0;
+  margin-bottom: 6px;
 }
 
 .msg-attachments {

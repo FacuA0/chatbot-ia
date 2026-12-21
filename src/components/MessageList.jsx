@@ -8,6 +8,7 @@ import Divider from '@mui/material/Divider'
 function MessageList({msgList, currentMsg, error, generating, actions, highlight, mcpRef}) {
     const listRef = useRef(null);
     const prevMaxScrollRef = useRef(null);
+    const msgCacheRef = useRef(new Map());
     /*let newMsgList = [];
     for (let i = 0; i < msgList.length - 1; i++) {
         if (msgList[i].toolCalls && msgList[i + 1].tool)
@@ -17,14 +18,25 @@ function MessageList({msgList, currentMsg, error, generating, actions, highlight
 
     let newMsgList = useMemo(() => {
         let newMsgList = [], aiMsg = null;
+        let newCache = new Map(), cache = msgCacheRef.current;
+        let usedCache = false;
+        
         msgList.forEach((msg, i) => {
             if (msg.role == "assistant") {
-                aiMsg = structuredClone(msg);
+                if (cache.has(msg)) {
+                    aiMsg = cache.get(msg);
+                    usedCache = true;
+                }
+                else {
+                    aiMsg = structuredClone(msg);
+                    newCache.set(msg, aiMsg);
+                }
+                
                 aiMsg.id = i;
                 newMsgList.push(aiMsg);
             }
             else if (msg.role == "tool" && aiMsg) {
-                let call = aiMsg.toolCalls?.find?.(c => c.id === msg.callId);
+                let call = aiMsg.toolCalls?.find(c => c.id === msg.callId);
                 if (call) {
                     call.result = msg.message;
                     call.isError = msg.isError;
@@ -32,11 +44,28 @@ function MessageList({msgList, currentMsg, error, generating, actions, highlight
             }
             else {
                 aiMsg = null;
-                let nMsg = structuredClone(msg);
+                let nMsg = null;
+
+                if (cache.has(msg)) {
+                    nMsg = cache.get(msg);
+                    usedCache = true;
+                }
+                else {
+                    nMsg = structuredClone(msg);
+                    newCache.set(msg, nMsg);
+                }
+
                 nMsg.id = i;
                 newMsgList.push(nMsg);
             }
         });
+
+        if (usedCache)
+            for (let [k, v] of newCache)
+                cache.set(k, v);
+        else
+            msgCacheRef.current = newCache;
+        
         return newMsgList;
     }, [msgList]);
 

@@ -417,15 +417,15 @@ export async function getModels(config) {
         throw new Error(errorMessage((await res.text()).slice(0, 1024)));
 
     let json = await res.json();
-    
-    let models = Object.entries(json.kilo?.models ?? {})
-        .filter(e => e[1].cost?.input === 0 && e[1].cost?.output === 0)
+    let provider = json.kilo;
+    let models = Object.values(provider?.models ?? {})
+        .filter(e => e.cost?.input === 0 && e.cost?.output === 0)
         .map(e => ({
-            id: e[0],
-            name: e[1].name,
-            api: e[1].provider?.npm ?? API_OPENAI_COMPATIBLE,
-            endpoint: json.kilo?.api ?? DEFAULT_ENDPOINT,
-            attachments: e[1].modalities?.input ?? ["text"]
+            id: e.id,
+            name: e.name,
+            api: e.provider?.npm ?? provider?.npm ?? API_OPENAI_COMPATIBLE,
+            endpoint: provider?.api ?? DEFAULT_ENDPOINT,
+            attachments: e.modalities?.input ?? ["text"]
         }));
     
     return models;
@@ -763,8 +763,18 @@ function errorMessage(body) {
             let parts = [], err = json.error;
             if (err.message)
                 parts.push(err.message);
-            if (err.metadata?.raw)
-                parts.push(err.metadata.raw);
+            if (err.metadata?.raw) {
+                try {
+                    let meta = JSON.parse(err.metadata.raw);
+                    if (meta.error?.message)
+                        parts.push(meta.error.message);
+                    else
+                        parts.push(err.metadata.raw);
+                }
+                catch (_) {
+                    parts.push(err.metadata.raw);
+                }
+            }
 
             if (parts.length > 0)
                 return parts.join(": ");

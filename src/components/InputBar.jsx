@@ -224,7 +224,8 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
                     onChange={e => setPromptText(e.target.value)}
                     onKeyDown={handleKeyDown}
                     disabled={generating}
-                    multiline />
+                    multiline
+                    maxRows={8} />
                 <Tooltip title="Adjuntar">
                     <IconButton
                         onClick={attachFiles}
