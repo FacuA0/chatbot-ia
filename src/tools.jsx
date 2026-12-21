@@ -200,6 +200,7 @@ class McpServer {
     idCount = 1;
     tools = [];
     name = "";
+    supportsResources = false;
     legacy = null;
     active = true;
     abortInit = null;
@@ -218,6 +219,7 @@ class McpServer {
             console.log(res);
 
             this.name = res._meta?.["io.modelcontextprotocol/serverInfo"]?.name;
+            this.supportsResources = res.capabilities.resources != null;
 
             let toolRes = await this.request(config, "tools/list", {}, {}, this.abortInit.signal);
             let tools = this.validateTools(toolRes.tools);
@@ -233,6 +235,7 @@ class McpServer {
                         let data = await this.legacy.init(config, this.abortInit.signal);
                         let tools = this.validateTools(data.tools);
                         this.name = data.name;
+                        this.supportsResources = data.supportsResources;
                         this.tools = tools.map(t => new McpTool(this, t));
                         this.abortInit = null;
                         this.onupdate?.();
@@ -483,6 +486,7 @@ class LegacyMcpServer {
             throw new Error("Incompatible version");
 
         let name = res.res.serverInfo?.name;
+        let supportsResources = res.capabilities.resources != null;
 
         if (res.res.protocolVersion != "2025-11-25") {
             this.mcpVersion = res.res.protocolVersion;
@@ -497,7 +501,8 @@ class LegacyMcpServer {
         let toolRes = (await this.request(config, "tools/list", null, signal)).res;
         return {
             name,
-            tools: toolRes.tools
+            tools: toolRes.tools,
+            supportsResources
         };
     }
     

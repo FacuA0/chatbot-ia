@@ -30,6 +30,9 @@ export default class ReadMcpResourcesTool extends Tool {
             let server = mcp.getMcpServer(args.server_url);
             if (server == null)
                 throw new Error(`There's no MCP server with url "${args.server_url}"`);
+            
+            if (!server.supportsResources)
+                throw new Error(`MCP server "${args.server_url}" doesn't support resources.`);
 
             let result = await server.request(config, "resources/list", {}, {}, extra.abort.signal);
             if (result.resources.length == 0)
@@ -41,6 +44,9 @@ export default class ReadMcpResourcesTool extends Tool {
             let server = mcp.getMcpServer(args.server_url);
             if (server == null)
                 throw new Error(`There's no MCP server with url "${args.server_url}"`);
+            
+            if (!server.supportsResources)
+                throw new Error(`MCP server "${args.server_url}" doesn't support resources.`);
 
             let result = await server.requestWithElicitation(config, "resources/read", {
                 uri: args.resource_uri,
