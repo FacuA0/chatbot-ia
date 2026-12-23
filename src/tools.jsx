@@ -3,10 +3,12 @@ import WebRequestTool from "./tools/web_request";
 import WebSearchTool from "./tools/web_search";
 import ManageMcpServersTool from "./tools/manage_mcp_servers";
 import ReadMcpResourcesTool from "./tools/read_mcp_resources";
+import ReadTool from "./tools/read";
+import WriteTool from "./tools/write";
 import McpTool from "./tools/mcp";
 import { getStreamedEvents } from "./utils";
 
-const defaultTools = [new CalculateNumbersTool(), new WebRequestTool(), new WebSearchTool(), new ManageMcpServersTool(), new ReadMcpResourcesTool()];
+const defaultTools = [new CalculateNumbersTool(), new WebRequestTool(), new WebSearchTool(), new ManageMcpServersTool(), new ReadMcpResourcesTool(), new ReadTool(), new WriteTool()];
 
 export function getTool(config, name, mcpRef) {
     let toolList = config ? getAvailableTools(config, mcpRef) : getAllTools(mcpRef);

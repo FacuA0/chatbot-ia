@@ -772,6 +772,92 @@ export function closeDB(dbRef) {
     dbRef.current = null;
 }
 
+export async function readFile(path, start, length) {
+    if (!navigator.storage?.getDirectory)
+        throw new Error("No virtual file system available: the browser doesn't support OPFS:");
+    
+    let root = await navigator.storage.getDirectory();
+    let parts = path.split("/").slice(1);
+    let current = root;
+    
+    for (let i = 0; i < parts.length - 1; i++) {
+        current = await current.getDirectoryHandle(part);
+    }
+
+    try {
+        if (parts[parts.length - 1] == "")
+            throw new Error();
+        
+        let file = await current.getFileHandle(parts[parts.length - 1]);
+        let f = await file.getFile(), data;
+
+        if (f.type.startsWith("text/") || f.type.endsWith("json") || f.type.endsWith("xml"))
+            data = (await f.text()).slice(start, start + length);
+        else
+            data = (await f.bytes()).slice(start, start + length);
+
+        return {
+            name: f.name,
+            type: f.type,
+            size: f.size,
+            data
+        }
+    }
+    catch (e) {
+        if (e.name == "TypeMismatchError") {
+            let dir = await current.getDirectoryHandle(parts[parts.length - 1]);
+            let data = await dir.entries();
+
+            return {
+                name: dir.name,
+                type: "inode/directory",
+                size: 0,
+                data
+            };
+        }
+        else if (e.name == "NotFoundError") {
+            throw new Error("File or directory not found.");
+        }
+        else if (e instanceof TypeError) {
+            throw new Error("Invalid name in path.");
+        }
+    }
+}
+
+export async function writeFile(path, content, createDirs) {
+    if (!navigator.storage?.getDirectory)
+        throw new Error("No virtual file system available: the browser doesn't support OPFS:");
+    
+    let root = await navigator.storage.getDirectory();
+    let parts = path.split("/").slice(1);
+    let current = root;
+    
+    for (let i = 0; i < parts.length - 1; i++) {
+        current = await current.getDirectoryHandle(part, {create: createDirs});
+    }
+
+    try {
+        if (parts[parts.length - 1] == "")
+            throw new Error();
+        
+        let file = await current.getFileHandle(parts[parts.length - 1]);
+        let f = await file.createWritable(), data;
+
+        await f.write(content);
+    }
+    catch (e) {
+        if (e.name == "TypeMismatchError") {
+            throw new Error("Invalid file path: it's a directory.");
+        }
+        else if (e.name == "NotFoundError") {
+            throw new Error("File or directory not found.");
+        }
+        else if (e instanceof TypeError) {
+            throw new Error("Invalid name in path.");
+        }
+    }
+}
+
 export async function* getStreamedEvents(events) {
     let decoder = new TextDecoder();
     let textPart = "";
