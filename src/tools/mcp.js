@@ -5,7 +5,7 @@ export default class McpTool extends Tool {
         super();
 
         let serverName = server.name.replace(/[^A-Za-z0-9_-]/g, "-")
-            .slice(0, 64 - ("-" + tool.name).length);
+            .slice(0, Math.max(0, 64 - ("-" + tool.name).length));
 
         this.name = serverName + "-" + tool.name;
         this.toolName = tool.name;

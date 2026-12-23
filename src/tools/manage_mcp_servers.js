@@ -27,7 +27,11 @@ export default class ManageMcpServersTool extends Tool {
             if (servers.length == 0)
                 return "No MCP servers available.";
 
-            return "MCP servers (- name: url):\n" + servers.map(s => `- ${s.name}: ${s.url}`).join("\n");
+            return "MCP servers (- <name>: <url> ([in]active; [legacy])):\n" + servers.map(s => {
+                let active = (s.active ? "in" : "") + "active";
+                let legacy = s.legacy ? "; legacy" : "";
+                return `- ${s.name}: ${s.url} (${active}${legacy})`;
+            }).join("\n");
         }
         else if (args.action == "add") {
             try {
@@ -39,7 +43,7 @@ export default class ManageMcpServersTool extends Tool {
             
             mcp.addMcpServer(config, args.url);
             extra.setConfig({ ...config, mcp: [...config.mcp, args.url] });
-            return "MCP server " + args.url + " added.";
+            return "MCP server " + args.url + " added and initializing. When finished, you should have its tools directly available.";
         } 
         else if (args.action == "remove") {
             let servers = mcp.getMcpServersInfo();

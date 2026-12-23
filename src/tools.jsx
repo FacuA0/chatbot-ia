@@ -171,7 +171,7 @@ export class McpServers {
     }
 }
 
-async function parseMcpResponse(res) {
+async function parseMcpResponse(res, onReq) {
     let contentType = res.headers.get("Content-Type") ?? "";
     if (contentType.startsWith("application/json")) {
         return await res.json();
@@ -181,6 +181,11 @@ async function parseMcpResponse(res) {
             let json = JSON.parse(event.content);
             if (!json.id)
                 continue;
+
+            if (json.method) {
+                onReq(json);
+                continue;
+            }
             
             return json;
         }
@@ -230,7 +235,7 @@ class McpServer {
             console.warn("Error while connecting to MCP server", this.url, error + "");
             if (error instanceof McpRequestError) {
                 if (this.isLegacy(error)) {
-                    this.legacy = new LegacyMcpServer(this.url);
+                    this.legacy = new LegacyMcpServer(this, this.url);
                     try {
                         let data = await this.legacy.init(config, this.abortInit.signal);
                         let tools = this.validateTools(data.tools);
@@ -242,7 +247,10 @@ class McpServer {
                         return;
                     }
                     catch (e) {
-                        console.warn("Error while connecting to legacy MCP server", this.url, error + "");
+                        if (e instanceof McpRequestError)
+                            console.warn("Error while connecting to legacy MCP server", this.url, e + "");
+                        else
+                            console.error("Error while initializing legacy MCP server", this.url, e);
                         error = e;
                     }
                 }
@@ -275,7 +283,7 @@ class McpServer {
 
     async request(config, method, params, headers, signal = undefined) {
         if (this.legacy) {
-            return (await this.legacy.request(config, method, params, signal)).res;
+            return (await this.legacy.request(config, method, params, null, signal)).res;
         }
 
         try {
@@ -326,7 +334,7 @@ class McpServer {
                 throw new McpRequestError(res.status, json);
             }
 
-            let json = await parseMcpResponse(res);
+            let json = await parseMcpResponse(res, _ => {});
             if (!json.result) {
                 throw new McpRequestError(res.status, json);
             }
@@ -342,7 +350,7 @@ class McpServer {
 
     async requestWithElicitation(config, method, params, headers, onElicit, signal = undefined) {
         if (this.legacy) {
-            return this.request(config, method, params, headers, signal);
+            return this.legacy.requestWithElicitation(config, method, params, onElicit, signal);
         }
 
         let resultType, inputResponses = {}, requestState = {};
@@ -400,27 +408,37 @@ class McpServer {
         let filteredTools = [];
 
         for (let tool of tools) {
-            let skip = false;
-            let props = tool.inputSchema.properties ?? {};
             let mcpHeaders = [];
+            let props = tool.inputSchema.properties ?? {};
 
-            for (let def of Object.values(props)) {
-                if (!def["x-mcp-header"]) continue;
+            function evaluateProps(props) {
+                let skip = false;
+    
+                for (let def of Object.values(props)) {
+                    if (!def["x-mcp-header"]) continue;
+    
+                    if (def.type != "string" && def.type != "integer" && def.type != "boolean")
+                        skip = true;
+    
+                    let header = def["x-mcp-header"];
+                    if (!/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(header))
+                        skip = true;
+                    if (mcpHeaders.find(h => h.toLowerCase() == header.toLowerCase()))
+                        skip = true;
 
-                if (def.type != "string" && def.type != "integer" && def.type != "boolean")
-                    skip = true;
+                    if (def.type == "object")
+                        if (evaluateProps(def.properties ?? {}))
+                            skip = true;
+    
+                    if (skip) break;
+    
+                    mcpHeaders.push(header);
+                }
 
-                let header = def["x-mcp-header"];
-                if (!/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(header))
-                    skip = true;
-                if (mcpHeaders.find(h => h.toLowerCase() == header.toLowerCase()))
-                    skip = true;
-
-                if (skip) break;
-
-                mcpHeaders.push(header);
+                return skip;
             }
-            if (skip) {
+            
+            if (evaluateProps(props)) {
                 console.warn("Tool", tool.name, "discarded due to invalid x-mcp-header.");
                 continue;
             }
@@ -461,34 +479,46 @@ class McpServer {
 }
 
 class LegacyMcpServer {
+    static MCP_INVALID_PARAMS = -32602;
+    static MCP_2025_11_25 = "2025-11-25";
+    static MCP_2025_06_18 = "2025-06-18";
+    
     url = "";
     idCount = 1;
-    mcpVersion = "2025-11-25";
+    mcpVersion = MCP_2025_11_25;
     sessionId = null;
+    server = null;
+    requestListener = null;
+    sseSignal = null;
     
-    constructor(url) {
+    constructor(server, url) {
+        this.server = server;
         this.url = url;
     }
 
     async init(config, signal) {
         let res = await this.request(config, "initialize", {
-            protocolVersion: "2025-11-25",
+            protocolVersion: MCP_2025_11_25,
             clientInfo: {
                 name: "chatbot-ia",
                 version: "0.1"
             },
-            capabilities: {}
-        }, signal);
+            capabilities: {
+                elicitation: {
+                    form: {}
+                }
+            }
+        }, null, signal);
         console.log(res);
 
         // TODO: support a few more versions
-        if (!["2025-11-25", "2025-06-18"].includes(res.res.protocolVersion))
+        if (![MCP_2025_11_25, MCP_2025_06_18].includes(res.res.protocolVersion))
             throw new Error("Incompatible version");
 
         let name = res.res.serverInfo?.name;
-        let supportsResources = res.capabilities.resources != null;
+        let supportsResources = res.res.capabilities.resources != null;
 
-        if (res.res.protocolVersion != "2025-11-25") {
+        if (res.res.protocolVersion != MCP_2025_11_25) {
             this.mcpVersion = res.res.protocolVersion;
         }
 
@@ -498,7 +528,10 @@ class LegacyMcpServer {
 
         await this.notify(config, "notifications/initialized", null, signal);
 
-        let toolRes = (await this.request(config, "tools/list", null, signal)).res;
+        this.sseSignal = new AbortController();
+        this.requestGetSse();
+
+        let toolRes = (await this.request(config, "tools/list", null, null, signal)).res;
         return {
             name,
             tools: toolRes.tools,
@@ -506,7 +539,7 @@ class LegacyMcpServer {
         };
     }
     
-    async request(config, method, params, signal = undefined) {
+    async request(config, method, params, onReq, signal = undefined) {
         try {
             let sessionHead = this.sessionId ? {"MCP-Session-Id": this.sessionId} : {};
             let res = await fetch(config.proxy + this.url, {
@@ -539,7 +572,7 @@ class LegacyMcpServer {
                 throw new McpRequestError(res.status, json);
             }
 
-            let json = await parseMcpResponse(res);
+            let json = await parseMcpResponse(res, onReq);
             if (!json.result) {
                 throw new McpRequestError(res.status, json);
             }
@@ -552,6 +585,97 @@ class LegacyMcpServer {
         catch (e) {
             if (!e.toString().includes("AbortError"))
                 console.error("LegacyMcpServer request", e);
+            throw e;
+        }
+    }
+    
+    async requestWithElicitation(config, method, params, onElicit, signal = undefined) {
+        let res;
+
+        async function onRequest(req) {
+            if (req.method != "elicitation/create") {
+                this.reply(config, req.id, null, {
+                    code: MCP_INVALID_PARAMS,
+                    message: "Unsupported method"
+                });
+                return;
+            }
+            if (req.params.mode == "url") {
+                this.reply(config, req.id, null, {
+                    code: MCP_INVALID_PARAMS,
+                    message: "Unsupported elicitation method"
+                });
+                return;
+            }
+            
+            let request = {
+                elicitation: {
+                    mode: req.params.mode,
+                    message: req.params.message,
+                    schema: req.params.requestedSchema
+                }
+            };
+
+            if (this.mcpVersion == MCP_2025_06_18) {
+                let props = request.elicitation.schema.properties;
+                for (let prop in props) {
+                    if (props[prop].enumNames) {
+                        props[prop].oneOf = props[prop].enum.map((e, i) => ({
+                            const: e,
+                            title: props[prop].enumNames[i]
+                        }));
+                    }
+                }
+            }
+
+            let resp = await onElicit(this.server.name, this.url, request);
+
+            let content = resp.action == "accept" ? {content: resp.content.elicitation} : {};
+            this.reply(config, req.id, {
+                action: resp.action,
+                ...content
+            });
+        }
+
+        this.requestListener = onRequest;
+        res = await this.request(config, method, params, onRequest.bind(this), signal);
+        this.requestListener = null;
+        
+        return res.res;
+    }
+
+    async reply(config, id, result, error) {
+        try {
+            let sessionHead = this.sessionId ? { "MCP-Session-Id": this.sessionId } : {};
+            let body = result ? {result} : {error};
+            let res = await fetch(config.proxy + this.url, {
+                method: "POST",
+                headers: {
+                    "Accept": "application/json, text/event-stream",
+                    "Content-Type": "application/json",
+                    "MCP-Protocol-Version": this.mcpVersion,
+                    ...sessionHead
+                },
+                body: JSON.stringify({
+                    jsonrpc: "2.0",
+                    id,
+                    ...body
+                })
+            });
+
+            if (!res.ok) {
+                let err = await res.text(), json;
+                try {
+                    json = JSON.parse(err);
+                }
+                catch (e) {
+                    throw new McpRequestError(res.status, err);
+                }
+                throw new McpRequestError(res.status, json);
+            }
+        }
+        catch (e) {
+            console.error("LegacyMcpServer reply", e);
             throw e;
         }
     }
@@ -610,9 +734,64 @@ class LegacyMcpServer {
         }
     }
 
+    async requestGetSse() {
+        let reattempts = 3;
+        while (!this.sseSignal.signal.aborted) {
+            let sessionHead = this.sessionId ? { "MCP-Session-Id": this.sessionId } : {};
+            let res = await fetch(config.proxy + this.url, {
+                headers: {
+                    "Accept": "text/event-stream",
+                    "MCP-Protocol-Version": this.mcpVersion,
+                    ...sessionHead
+                },
+                signal: this.sseSignal.signal
+            });
+    
+            if (!res.ok) {
+                if (res.status == 405) {
+                    console.warn("Legacy server", this.url, "doesn't offer GET SSE streaming.");
+                    this.sseSignal.abort();
+                    continue;
+                }
+                else {
+                    console.error(res.status, await res.text());
+                    if (reattempts > 0)
+                        reattempts--;
+                    else
+                        this.sseSignal.abort();
+                    continue;
+                }
+            }
+    
+            try {
+                for await (let event of getStreamedEvents(res.body)) {
+                    let json = JSON.parse(event.content);
+                    console.debug(json);
+                    if (json.id == null || json.method == null)
+                        continue;
+    
+                    if (!this.requestListener) {
+                        this.reply(config, json.id, null, {
+                            code: MCP_INVALID_PARAMS,
+                            message: "Invalid/unsupported method"
+                        });
+                        continue;
+                    }
+    
+                    await this.requestListener(json);
+                }
+            }
+            catch (e) {
+                console.error("GET SSE error", e);
+            }
+        }
+    }
+    
     close(config) {
         if (this.sessionId)
             this.deleteSession(config);
+
+        this.sseSignal.abort();
     }
 }
 
