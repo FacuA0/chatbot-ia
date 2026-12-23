@@ -173,11 +173,9 @@ p {
   margin: revert;
 }
 
-@media (prefers-color-scheme: dark) {
-    .message-div hr {
-        border: solid 1px var(--table-border);
-        border-bottom: 0;
-    }
+.message-div hr {
+    border: solid 1px var(--table-border);
+    border-bottom: 0;
 }
 
 .message-div table {

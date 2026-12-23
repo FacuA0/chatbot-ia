@@ -257,7 +257,8 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
                 onClose={closeMenu}
                 disableScrollLock={true}>
                 <MenuItem disabled={models.length == 0}
-                    onClick={openModel}>Modelo: {config.model.name}</MenuItem>
+                    onClick={openModel}>
+                    <ListItemText primary="Modelo" secondary={config.model.name}/></MenuItem>
                 <MenuItem onClick={openTool}>Herramientas</MenuItem>
                 <MenuItem onClick={openProxyConfig}>Proxy CORS</MenuItem>
                 <MenuItem onClick={exportChat2}>Exportar chat</MenuItem>
