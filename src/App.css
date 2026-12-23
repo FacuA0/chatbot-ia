@@ -173,6 +173,13 @@ p {
   margin: revert;
 }
 
+@media (prefers-color-scheme: dark) {
+    .message-div hr {
+        border: solid 1px var(--table-border);
+        border-bottom: 0;
+    }
+}
+
 .message-div table {
     display: block;
     border-collapse: collapse;
@@ -198,7 +205,26 @@ p {
     border-left-width: 0;
 }
 
-.message-div > * {
+.message-div > h1 {
+    font-size: 1.85em;   
+    line-height: 1;
+}
+.message-div > h1:first-child {
+    margin-top: 12px;
+}
+.message-div > h2 {
+    font-size: 1.5em;
+}
+
+.message-div blockquote {
+    margin-left: 12px;
+    padding-left: 20px;
+    border-left: 3px solid var(--table-border);
+}
+
+.message-div > table,
+.message-div > blockquote,
+.message-div > pre {
   max-width: 100%;
   overflow-x: auto;
 }
@@ -256,6 +282,7 @@ p {
 .msg-inner-div > div.MuiAccordion-root, 
 .msg-inner-div > div.MuiAccordion-root.Mui-expanded {
   background-color: #0000;
+  border-radius: 4px;
   margin-top: 8px;
   margin-bottom: 6px;
 }
