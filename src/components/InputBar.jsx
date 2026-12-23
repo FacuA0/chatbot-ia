@@ -20,7 +20,7 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
         if (promptText != "" || attachments.length > 0) {
             let attachs = [];
             if (attachments.length > 0)
-                attachs = [{ attachments: await convertAttachments(attachments) }];
+                attachs = [{ attachments }];
                 
             sendMsg(promptText, ...attachs);
             setPromptText("");
@@ -31,7 +31,7 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
     async function sendFakeMessage() {
         let attachs = {};
         if (attachments.length > 0)
-            attachs = { attachments: await convertAttachments(attachments) };
+            attachs = { attachments };
         
         sendMsg(promptText, {
             fake: true,
@@ -111,18 +111,6 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
         }))
     }
 
-    function getAttachmentsFromEdit(attachs) {
-        return attachs.map(at => {
-            let data = at.data;
-            if (at.kind != "text") {
-                let b64 = at.data.slice(at.data.indexOf(",") + 1);
-                data = Uint8Array.from(atob(b64), c => c.codePointAt(0));
-            }
-
-            return new File([data], at.name, {type: at.type});
-        });
-    }
-
     function handleKeyDown(evt) {
         if (!evt.shiftKey && evt.key == "Enter") {
             evt.preventDefault();
@@ -135,12 +123,13 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
         }
     }
 
-    function handleAttach(files) {
+    async function handleAttach(files) {
         let newFiles = Array.from(files)
             .filter(f => f.type.startsWith("text/") || f.type.endsWith("json") || f.type.endsWith("javascript") ||
                     f.type.startsWith("image/") || f.type.startsWith("audio/"));
-        
-        setAttachments([...attachments, ...newFiles]);
+
+        let newAttachs = await convertAttachments(newFiles);
+        setAttachments([...attachments, ...newAttachs]);
     }
 
     const iconBtn = generating ? (
@@ -204,7 +193,7 @@ function InputBar({sendMsg, stopGen, stopEdit, goToEdit, generating, canAttach, 
         if (edition != null) {
             setPromptText(edition.text);
             if (edition.attachments)
-                setAttachments(getAttachmentsFromEdit(edition.attachments));
+                setAttachments(edition.attachments);
 
             input.current.focus();
         }

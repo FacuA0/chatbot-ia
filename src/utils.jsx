@@ -28,6 +28,38 @@ async function queryOpenAIEndpoint(chat, config, mcpRef, updateCurrent, abort) {
     }));
 
     chat = chat.map(msg => {
+        let attachs = msg.attachments ? msg.attachments.map(att => {
+            if (att.kind == "text")
+                return {
+                    type: "input_text",
+                    text: `<attachment type="${att.type}">\n${att.data}\n</attachment>`
+                };
+            
+            if (att.kind == "image")
+                return {
+                    type: "input_image",
+                    image_url: {
+                        url: att.data
+                    }
+                };
+            
+            if (att.kind == "audio" && ["audio/wav", "audio/mpeg"].includes(att.type)) {
+                let format = att.type == "audio/wav" ? "wav" : "mp3";
+                return {
+                    type: "input_audio",
+                    input_audio: {
+                        data: att.data,
+                        format
+                    }
+                };
+            }
+
+            return {
+                type: "text",
+                text: `<attachment type="${att.type}" invalid/>`
+            }
+        }) : null;
+        
         if (msg.role == "assistant") {
             return [{
                 role: msg.role,
@@ -40,15 +72,37 @@ async function queryOpenAIEndpoint(chat, config, mcpRef, updateCurrent, abort) {
             })) ?? [])];
         }
         else if (msg.role == "tool") {
+            let output = msg.message;
+            if (msg.attachments) {
+                output = [
+                    {
+                        type: "input_text",
+                        text: msg.message
+                    }, ...attachs
+                ];
+            }
+            
             return {
                 type: "function_call_output",
-                output: msg.message,
-                call_id: msg.callId ?? ""
+                call_id: msg.callId ?? "",
+                output
             };
         }
-        else return {
-            role: msg.role,
-            content: msg.message
+        else {
+            let content = msg.message;
+            if (msg.attachments) {
+                content = [
+                    ...attachs, {
+                        type: "input_text",
+                        text: msg.message
+                    }
+                ];
+            }
+            
+            return {
+                role: msg.role,
+                content
+            }
         };
     }).flat();
 
@@ -178,7 +232,7 @@ async function queryOpenAICompatEndpoint(chat, config, mcpRef, updateCurrent, ab
     }));
 
     let messages = chat.map(msg => {
-        let message = msg.message;
+        let message = msg.message, toolAttach = null;
         if (msg.attachments) {
             let attachs = msg.attachments.map(att => {
                 if (att.kind == "text")
@@ -212,27 +266,40 @@ async function queryOpenAICompatEndpoint(chat, config, mcpRef, updateCurrent, ab
                 }
             });
 
-            message = [
-                ...attachs,
-                {
-                    type: "text",
-                    text: msg.message
-                }
-            ]
+            if (msg.role == "user") {
+                message = [
+                    ...attachs,
+                    {
+                        type: "text",
+                        text: msg.message
+                    }
+                ]
+            }
+            else if (msg.role == "tool") {
+                toolAttach = attachs;
+            }
         }
         
         let thinking = msg.thinking ? { reasoning_content: msg.thinking } : {};
         let toolCalls = msg.toolCalls ? { tool_calls: msg.toolCalls } : {};
         let callId = msg.callId ? { tool_call_id: msg.callId } : {};
         
-        return {
+        let msgObj = {
             role: msg.role,
             content: message,
             ...thinking,
             ...toolCalls,
             ...callId
-        } 
-    });
+        }
+
+        if (!toolAttach)
+            return msgObj;
+        else 
+            return [msgObj, {
+                role: "user",
+                content: toolAttach
+            }];
+    }).flat();
 
     let opts = {
         model: config.model.id ?? "big-pickle",

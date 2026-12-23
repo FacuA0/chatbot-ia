@@ -87,11 +87,24 @@ async function processToolCall(config, mcpRef, call, extra) {
         let args = parseToolCallArgs(call.function.arguments);
         let tool = getTool(config, call.function.name, mcpRef);
         if (tool == null)
-            throw new Error("Invalid tool name: " + call.function.name);
+            throw new Error("Tool name doesn't exist: " + call.function.name);
 
+        let res = await tool.execute(args, config, extra);
+        
+        let msg = "", attachs = {};
+        if (typeof res == "string")
+            msg = res;
+        else if (typeof res == "object" && res.msg && res.attachments) {
+            msg = res.msg;
+            attachs = { attachments: res.attachments };
+        }
+        else
+            throw new Error("Tool internally returned an invalid value.");
+        
         return {
-            msg: await tool.execute(args, config, extra),
-            isError: false
+            msg,
+            isError: false,
+            ...attachs
         };
     }
     catch (err) {
@@ -200,6 +213,10 @@ class McpServer {
     static UNSUPPORTED_VERSION_ERROR = -32022;
     static MISSING_CAPABILITY_ERROR = -32021;
     static HEADER_MISMATCH_ERROR = -32020;
+    
+    static V_2026_07_28 = "2026-07-28";
+    static V_2025_11_25 = "2025-11-25";
+    static V_2025_06_18 = "2025-06-18";
 
     url = "";
     idCount = 1;
@@ -293,7 +310,7 @@ class McpServer {
                 headers: {
                     "Accept": "application/json, text/event-stream",
                     "Content-Type": "application/json",
-                    "MCP-Protocol-Version": "2026-07-28",
+                    "MCP-Protocol-Version": McpServer.V_2026_07_28,
                     "Mcp-Method": method,
                     ...(mcpName ? {"Mcp-Name": this.base64Encode(mcpName)} : {}),
                     ...headers
@@ -305,7 +322,7 @@ class McpServer {
                     params: {
                         ...params,
                         _meta: {
-                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/protocolVersion": McpServer.V_2026_07_28,
                             "io.modelcontextprotocol/clientInfo": {
                                 name: "chatbot-ia",
                                 version: "0.1"
@@ -480,12 +497,10 @@ class McpServer {
 
 class LegacyMcpServer {
     static MCP_INVALID_PARAMS = -32602;
-    static MCP_2025_11_25 = "2025-11-25";
-    static MCP_2025_06_18 = "2025-06-18";
     
     url = "";
     idCount = 1;
-    mcpVersion = MCP_2025_11_25;
+    mcpVersion = McpServer.V_2025_11_25;
     sessionId = null;
     server = null;
     requestListener = null;
@@ -498,7 +513,7 @@ class LegacyMcpServer {
 
     async init(config, signal) {
         let res = await this.request(config, "initialize", {
-            protocolVersion: MCP_2025_11_25,
+            protocolVersion: McpServer.V_2025_11_25,
             clientInfo: {
                 name: "chatbot-ia",
                 version: "0.1"
@@ -512,13 +527,13 @@ class LegacyMcpServer {
         console.log(res);
 
         // TODO: support a few more versions
-        if (![MCP_2025_11_25, MCP_2025_06_18].includes(res.res.protocolVersion))
+        if (![McpServer.V_2025_11_25, McpServer.V_2025_06_18].includes(res.res.protocolVersion))
             throw new Error("Incompatible version");
 
         let name = res.res.serverInfo?.name;
         let supportsResources = res.res.capabilities.resources != null;
 
-        if (res.res.protocolVersion != MCP_2025_11_25) {
+        if (res.res.protocolVersion != McpServer.V_2025_11_25) {
             this.mcpVersion = res.res.protocolVersion;
         }
 
@@ -616,7 +631,7 @@ class LegacyMcpServer {
                 }
             };
 
-            if (this.mcpVersion == MCP_2025_06_18) {
+            if (this.mcpVersion == McpServer.V_2025_06_18) {
                 let props = request.elicitation.schema.properties;
                 for (let prop in props) {
                     if (props[prop].enumNames) {

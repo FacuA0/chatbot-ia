@@ -246,7 +246,8 @@ function App() {
                     for (let res of toolResults) {
                         msgList = addMessage(msgList, "tool", res.msg, {
                             callId: res.id,
-                            isError: res.isError
+                            isError: res.isError,
+                            ...(res.attachments ? {attachments: res.attachments} : {})
                         });
                         await storeNewMessage(dbRef, curChat, msgList[msgList.length - 1], msgList.length - 1);
                     }

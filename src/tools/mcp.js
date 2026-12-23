@@ -22,12 +22,10 @@ export default class McpTool extends Tool {
             arguments: args
         }, this.getXMcpHeadersForCall(args), extra.createElicitationForm, extra.abort.signal);
 
-        let content = this.getMcpContent(res.content);
-
         if (res.isError)
-            throw new Error(content);
+            throw new Error(this.getMcpContentString(res.content));
 
-        return content;
+        return this.getMcpContent(res.content);
     }
 
     getCallSummary(args) {
@@ -35,7 +33,7 @@ export default class McpTool extends Tool {
         return `[${argLine}]`;
     }
 
-    getMcpContent(content) {
+    getMcpContentString(content) {
         return content.map(part => {
             if (part.type == "text")
                 return part.text;
@@ -53,6 +51,54 @@ export default class McpTool extends Tool {
             
             return "<MCP content type not supported: " + part.type + ">";
         }).join("\n\n");
+    }
+
+    getMcpContent(content) {
+        let text = content.map(part => {
+            if (part.type == "text")
+                return part.text;
+            if (part.type == "image")
+                return `<image-attachment type="${part.mimeType}"/>`;
+            if (part.type == "audio")
+                return `<audio-attachment type="${part.mimeType}"/>`;
+            if (part.type == "resource_link")
+                return "Resource link: " + JSON.stringify(part);
+            if (part.type == "resource") {
+                let res = structuredClone(part.resource);
+                if (res.text && res.text.length > 32768)
+                    res.text = res.text.slice(0, 32678) + "...\n\nText truncated to 32768 chars.";
+                if (res.blob && res.blob.length > 2048)
+                    res.blob = res.blob.slice(0, 2048) + "... Blob truncated to 2048 chars.";
+
+                return "Resource: " + JSON.stringify(res);
+            }
+            
+            return "<MCP content type not supported: " + part.type + ">";
+        }).join("\n\n");
+
+        let media = content.filter(part => part.type == "image" || part.type == "audio");
+        if (media.length > 0) {
+            let attachs = media.map(res => {
+                let name = res.mimeType == "image/png" ? "image.png" : "image.jpg";
+                let size = atob(res.data).length;
+                let data = `data:${res.mimeType};base64,${res.data}`;
+                
+                return {
+                    kind: res.type,
+                    type: res.mimeType,
+                    name,
+                    size,
+                    data
+                };
+            });
+
+            return {
+                msg: text,
+                attachments: attachs
+            };
+        }
+
+        return text;
     }
 
     processXMcpHeaders(toolParams) {
