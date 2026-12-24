@@ -482,24 +482,40 @@ export async function generateFakeAnswer(text, updateCurrent, abort) {
     };
 }
 
-export async function getModels(config) {
-    let res = await fetch(config.proxy + "https://models.dev/api.json");
-    if (!res.ok)
-        throw new Error(errorMessage((await res.text()).slice(0, 1024)));
-
-    let json = await res.json();
-    let provider = json.kilo;
-    let models = Object.values(provider?.models ?? {})
-        .filter(e => e.cost?.input === 0 && e.cost?.output === 0)
-        .map(e => ({
-            id: e.id,
-            name: e.name,
-            api: e.provider?.npm ?? provider?.npm ?? API_OPENAI_COMPATIBLE,
-            endpoint: provider?.api ?? DEFAULT_ENDPOINT,
-            attachments: e.modalities?.input ?? ["text"]
-        }));
+export async function getModels(config, prevJson) {
+    let json = prevJson;
     
-    return models;
+    if (json == null) {
+        let res = await fetch(config.proxy + "https://models.dev/api.json");
+        if (!res.ok)
+            throw new Error(errorMessage((await res.text()).slice(0, 1024)));
+    
+        json = await res.json();
+    }
+
+    console.log(prevJson, config.providers);
+    
+    let provList = Object.entries(config.providers)
+    .filter(([_, opts]) => opts.enabled);
+    
+    console.log(provList);
+    let fullProvs = provList.map(([id, opts]) => [json[id], opts]);
+    console.log(fullProvs);
+    let models = fullProvs.flatMap(([prov, opts]) => 
+        Object.values(prov.models).filter(m => opts.key || m.cost?.input === 0 && m.cost?.output === 0)
+            .map(m => ({
+                provider: prov.id,
+                id: m.id,
+                name: m.name,
+                api: m.provider?.npm ?? prov.npm ?? API_OPENAI_COMPATIBLE,
+                endpoint: prov.api ?? DEFAULT_ENDPOINT,
+                attachments: m.modalities?.input ?? ["text"]
+            }))
+    );
+    
+    console.log(models);
+    
+    return [models, json];
 }
 
 export function getDefaultConfig() {
@@ -516,11 +532,17 @@ export function getDefaultConfig() {
 
     return {
         model: {
+            provider: "kilo",
             id: "kilo-auto/free",
             name: "Auto Free",
             api: API_OPENAI_COMPATIBLE,
             endpoint: DEFAULT_ENDPOINT,
             attachments: ["text"]
+        },
+        providers: {
+            kilo: {
+                enabled: true
+            }
         },
         tools,
         mcp: [],
