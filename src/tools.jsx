@@ -45,8 +45,8 @@ export function parseToolsForDisplay(calls, mcpRef) {
         }
         catch (err) {
             console.assert(err.message.startsWith("JSON.parse"), err);
-            let calling = !tool.result ? "Llamando" : "Cargando";
-            argsStr = calling + "... (" + tool?.function?.arguments + ")";
+            let calling = !tool.result ? "Llamando..." : "Inválido";
+            argsStr = calling + " (" + tool?.function?.arguments + ")";
         }
 
         return {

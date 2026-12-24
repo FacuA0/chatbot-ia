@@ -40,6 +40,7 @@ function MessageList({msgList, currentMsg, error, generating, actions, highlight
                 if (call) {
                     call.result = msg.message;
                     call.isError = msg.isError;
+                    newMsgList.splice(newMsgList.indexOf(aiMsg), 1, {...aiMsg});
                 }
             }
             else {
