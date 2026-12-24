@@ -9,7 +9,7 @@ export default class WriteTool extends Tool {
         properties: {
             path: {
                 type: "string",
-                description: "The full path of the file to write."
+                description: "The absolute file path to write into (starting with /)."
             },
             text: {
                 type: "string",
@@ -17,7 +17,7 @@ export default class WriteTool extends Tool {
             },
             createDirs: {
                 type: "boolean",
-                description: "Whether to create any intermediate lacking directories or not. Defaults to true. When set to false, if if the path contains a non-existent directory an error will be thrown."
+                description: "Whether to create any intermediate lacking directories or not. Defaults to true. When set to false, if the path contains a non-existent directory, an error will be thrown."
             }
         },
         required: ["path", "text"]
@@ -26,20 +26,20 @@ export default class WriteTool extends Tool {
     defaultEnabled = true;
 
     async execute(args, _config) {
-        if (typeof args.path != "string" || args.path.length < 2)
-            throw new Error("Invalid path (must be a string)");
+        if (typeof args.path != "string" || args.path.length == 0)
+            throw new Error("Invalid `path` (must be a non-empty string)");
         if (typeof args.text != "string")
-            throw new Error("Invalid text (must be a string)");
+            throw new Error("Invalid `text` (must be a string)");
         if (args.createDirs != null && typeof args.createDirs != "boolean")
-            throw new Error("Invalid createDirs (must be a boolean)");
+            throw new Error("Invalid `createDirs` (must be a boolean)");
 
-        await writeFile(args.path, args.text, args.createDirs ?? true);
+        await writeFile(args.path, args.text, args.createDirs);
 
         return "File " + args.path + " written successfully.";
     }
 
     getCallSummary(args) {
         let create = args.createDirs ? ", create dirs" : ", not create dirs";
-        return `${args.path} (+${args.text.length} chars${args.createDirs != null ? create : ""})`;
+        return `${args.path} (+${args.text?.length ?? "no"} chars${args.createDirs != null ? create : ""})`;
     }
 }

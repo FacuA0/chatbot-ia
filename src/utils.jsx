@@ -193,13 +193,13 @@ async function queryOpenAIEndpoint(chat, config, mcpRef, updateCurrent, abort) {
                 break;
             case "response.function_call_arguments.delta":
                 call = acumTool.find(t => t.item_id == json.item_id);
-                if (call.function.arguments != null) {
+                if (call != null) {
                     call.function.arguments += json.delta;
                 }
                 break;
             case "response.function_call_arguments.done":
                 call = acumTool.find(t => t.item_id == json.item_id);
-                if (call.function.arguments != null) {
+                if (call != null) {
                     call.function.arguments = json.arguments;
                 }
                 break;
@@ -210,6 +210,10 @@ async function queryOpenAIEndpoint(chat, config, mcpRef, updateCurrent, abort) {
         updateCurrent(acumMsg, acumThink, acumTool);
 
         //console.debug(4, json.choices, acumThink, "-", acumMsg, "-", acumTool.slice());
+    }
+
+    for (let i = 0; i < acumTool.length; i++) {
+        delete acumTool[i].item_id;
     }
 
     return {
@@ -237,7 +241,7 @@ async function queryOpenAICompatEndpoint(chat, config, mcpRef, updateCurrent, ab
             let attachs = msg.attachments.map(att => {
                 if (att.kind == "text")
                     return {
-                        type: "text",
+                        type: "input_text",
                         text: `<attachment type="${att.type}">\n${att.data}\n</attachment>`
                     };
                 
@@ -261,7 +265,7 @@ async function queryOpenAICompatEndpoint(chat, config, mcpRef, updateCurrent, ab
                 }
 
                 return {
-                    type: "text",
+                    type: "input_text",
                     text: `<attachment type="${att.type}" invalid/>`
                 }
             });
@@ -772,29 +776,42 @@ export function closeDB(dbRef) {
     dbRef.current = null;
 }
 
-export async function readFile(path, start, length) {
+export async function readFile(path) {
     if (!navigator.storage?.getDirectory)
         throw new Error("No virtual file system available: the browser doesn't support OPFS.");
+
+    if (!path.startsWith("/"))
+        throw new Error("Path must start with /");
     
     let root = await navigator.storage.getDirectory();
     let parts = path.split("/").slice(1);
-    let current = root;
-    
-    for (let i = 0; i < parts.length - 1; i++) {
-        current = await current.getDirectoryHandle(parts[i]);
+    let current = root, i = 0;
+
+    try { 
+        for (; i < parts.length - 1; i++) {
+            current = await current.getDirectoryHandle(parts[i]);
+        }
+    }
+    catch (e) {
+        let step = parts.slice(0, i + 1).join("/");
+        if (e.name == "NotFoundError")
+            throw new Error("Intermediate directory doesn't exist: /" + step);
+        if (e.name == "TypeMismatchError")
+            throw new Error("Intermediate step is actually a file: /" + step);
+        throw new Error(`Error while traversing path at step "/${step}": ${e.message}`);
     }
 
     try {
         if (parts[parts.length - 1] == "")
-            throw new Error();
+            throw new DOMException("", "TypeMismatchError");
         
         let file = await current.getFileHandle(parts[parts.length - 1]);
         let f = await file.getFile(), data;
 
         if (f.type.startsWith("text/") || f.type.endsWith("json") || f.type.endsWith("xml"))
-            data = (await f.text()).slice(start, start + length);
+            data = await f.text();
         else
-            data = new Uint8Array(await f.arrayBuffer()).slice(start, start + length);
+            data = new Uint8Array(await f.arrayBuffer());
 
         return {
             name: f.name,
@@ -805,32 +822,46 @@ export async function readFile(path, start, length) {
     }
     catch (e) {
         if (e.name == "TypeMismatchError") {
-            let dir = await current.getDirectoryHandle(parts[parts.length - 1]);
-            let data = [];
-            
-            for await (let entry of dir.entries()) {
-                data.push(entry);
+            try {
+                let dir = current;
+                if (parts[parts.length - 1] != "")
+                    dir = await current.getDirectoryHandle(parts[parts.length - 1]);
+                let data = [];
+                
+                for await (let entry of dir.entries()) {
+                    data.push(entry);
+                }
+    
+                return {
+                    name: dir.name,
+                    type: "inode/directory",
+                    size: 0,
+                    data
+                };
             }
-
-            return {
-                name: dir.name,
-                type: "inode/directory",
-                size: 0,
-                data
-            };
+            catch (e2) {
+                e = e2;
+            }
         }
-        else if (e.name == "NotFoundError") {
+        
+        if (e.name == "NotFoundError") {
             throw new Error("File or directory not found.");
         }
         else if (e instanceof TypeError) {
             throw new Error("Invalid name in path.");
         }
+        else {
+            throw new Error("Unknown error while reading: " + e.message);
+        }
     }
 }
 
-export async function writeFile(path, content, createDirs) {
+export async function writeFile(path, content, createDirs = true) {
     if (!navigator.storage?.getDirectory)
-        throw new Error("No virtual file system available: the browser doesn't support OPFS:");
+        throw new Error("No virtual file system available: the browser doesn't support OPFS.");
+
+    if (!path.startsWith("/"))
+        throw new Error("Path must start with /");
     
     let root = await navigator.storage.getDirectory();
     let parts = path.split("/").slice(1);
@@ -842,20 +873,25 @@ export async function writeFile(path, content, createDirs) {
         }
     }
     catch (e) {
+        let step = parts.slice(0, i + 1).join("/");
         if (e.name == "NotFoundError")
-            throw new Error("Non-existent intermediate directory: /" + parts.slice(0, i + 1).join("/"));
-        throw new Error("Unknown error while traversing paths: " + e.message);
+            throw new Error("Intermediate directory doesn't exist (pass createDirs = true for creating them): /" + step);
+        if (e.name == "TypeMismatchError")
+            throw new Error("Intermediate step is actually a file: /" + step);
+        throw new Error(`Error while traversing path at step "/${step}": ${e.message}`);
     }
 
+    let f;
     try {
         if (parts[parts.length - 1] == "")
-            throw new Error();
+            throw new DOMException("", "TypeMismatchError");
         
         let file = await current.getFileHandle(parts[parts.length - 1], {create: true});
-        let f = await file.createWritable();
+        f = await file.createWritable();
 
         await f.write(content);
         await f.close();
+        f = null;
     }
     catch (e) {
         if (e.name == "TypeMismatchError") {
@@ -864,6 +900,16 @@ export async function writeFile(path, content, createDirs) {
         else if (e instanceof TypeError) {
             throw new Error("Invalid name in path.");
         }
+        if (e.name == "QuotaExceededError") {
+            throw new Error("Browser quota exceeded.");
+        }
+        else {
+            throw new Error("Unknown error while writing: " + e.message);
+        }
+    }
+    finally {
+        if (f) 
+            await f.abort().catch(() => {});
     }
 }
 
