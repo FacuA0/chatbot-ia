@@ -120,10 +120,16 @@ async function queryOpenAIEndpoint(chat, config, mcpRef, updateCurrent, abort) {
         stream: true
     };
 
+    let configProv = config.providers[config.model.provider];
+    let auth = configProv?.key && configProv?.enabled ? {
+        "Authorization": "Bearer " + configProv.key
+    } : {};
+
     let res = await fetch(config.proxy + config.model.endpoint + "/responses", {
         method: "POST",
         headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            ...auth
         },
         body: JSON.stringify(opts),
         signal: abort
@@ -318,10 +324,16 @@ async function queryOpenAICompatEndpoint(chat, config, mcpRef, updateCurrent, ab
         stream: true
     };
 
+    let configProv = config.providers[config.model.provider];
+    let auth = configProv?.key && configProv?.enabled ? {
+        "Authorization": "Bearer " + configProv.key
+    } : {};
+
     let res = await fetch(config.proxy + config.model.endpoint + "/chat/completions", {
         method: "POST",
         headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            ...auth
         },
         body: JSON.stringify(opts),
         signal: abort
@@ -482,27 +494,25 @@ export async function generateFakeAnswer(text, updateCurrent, abort) {
     };
 }
 
-export async function getModels(config, prevJson) {
-    let json = prevJson;
-    
-    if (json == null) {
-        let res = await fetch(config.proxy + "https://models.dev/api.json");
-        if (!res.ok)
-            throw new Error(errorMessage((await res.text()).slice(0, 1024)));
-    
-        json = await res.json();
-    }
+export async function getCatalog(config) {
+    let res = await fetch(config.proxy + "https://models.dev/api.json");
+    if (!res.ok)
+        throw new Error(errorMessage((await res.text()).slice(0, 1024)));
 
-    console.log(prevJson, config.providers);
+    return await res.json();
+}
+
+export function getModels(config, catalog) {
+    if (!catalog)
+        return [];
     
-    let provList = Object.entries(config.providers)
-    .filter(([_, opts]) => opts.enabled);
+    let fullProvs = Object.entries(config.providers)
+        .filter(([_, opts]) => opts.enabled)
+        .map(([id, opts]) => [catalog[id], opts]);
     
-    console.log(provList);
-    let fullProvs = provList.map(([id, opts]) => [json[id], opts]);
-    console.log(fullProvs);
     let models = fullProvs.flatMap(([prov, opts]) => 
-        Object.values(prov.models).filter(m => opts.key || m.cost?.input === 0 && m.cost?.output === 0)
+        Object.values(prov?.models ?? {})
+            .filter(m => opts.key || m.cost?.input === 0 && m.cost?.output === 0)
             .map(m => ({
                 provider: prov.id,
                 id: m.id,
@@ -515,7 +525,7 @@ export async function getModels(config, prevJson) {
     
     console.log(models);
     
-    return [models, json];
+    return models;
 }
 
 export function getDefaultConfig() {

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Tooltip from "@mui/material/Tooltip";
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
@@ -18,7 +18,7 @@ import ProvidersIcon from '@mui/icons-material/Storage';
 import KeyIcon from '@mui/icons-material/Key';
 import MenuIcon from '@mui/icons-material/MoreVert';
 import CloseIcon from '@mui/icons-material/Close';
-import { getModels } from "../utils";
+import { getModels, getCatalog, getDefaultConfig } from "../utils";
 import { getDefaultTools } from "../tools";
 import SmallIconButton from './SmallIconButton';
 import ModalBox from './ModalBox';
@@ -28,7 +28,6 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
     const [anchorMenu, setAnchorMenu] = useState(null);
     const [anchorModel, setAnchorModel] = useState(null);
     const [anchorTool, setAnchorTool] = useState(null);
-    const [models, setModels] = useState([]);
     const [providersDialog, setProvidersDialog] = useState(false);
     const [addProvKeyDialog, setAddProvKeyDialog] = useState(null);
     const [configDialog, setConfigDialog] = useState(null);
@@ -36,7 +35,10 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
     const [mcpDialog, setMcpDialog] = useState(false);
     const [addMcpDialog, setAddMcpDialog] = useState(null);
     const [mcpServers, setMcpServers] = useState([]);
-    const [providers, setProviders] = useState(null);
+    const [catalog, setCatalog] = useState(null);
+    
+    const models = useMemo(() =>
+        getModels(config, catalog), [config.providers, catalog]);
 
     function openMenu(evt) {
         setAnchorMenu(evt.currentTarget);
@@ -63,8 +65,8 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
     }
 
     function changeModel(m) {
-        setConfig({...config, model: m});
         closeModel();
+        setConfig({...config, model: m});
     }
 
     function toggleTool(e, t) {
@@ -77,17 +79,17 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
     }
 
     function toggleProvider(e, prov) {
-        let copy = structuredClone(config);
-        let configProv = copy.providers[prov] ?? {};
+        let configProv = config.providers[prov] ?? {};
+        let provs = {...config.providers};
 
         if (e.target.checked)
-            copy.providers[prov] = {...configProv, enabled: true};
+            provs[prov] = {...configProv, enabled: true};
         else if (configProv.key)
-            copy.providers[prov].enabled = false;
+            provs[prov] = {...configProv, enabled: false};
         else
-            delete copy.providers[prov];
+            delete provs[prov];
 
-        setConfig(copy);
+        setConfig({...config, providers: provs});
     }
 
     function openProvidersConfig() {
@@ -95,7 +97,8 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
     }
 
     function openAddProvKeyConfig(provId) {
-        setAddProvKeyDialog([provId, ""]);
+        let configProv = config.providers[provId] ?? {};
+        setAddProvKeyDialog([provId, configProv.key ?? ""]);
     }
 
     function openToolConfig(t) {
@@ -142,14 +145,17 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
         let [provId, newKey] = addProvKeyDialog;
         let configProv = copy.providers[provId] ?? {};
 
-        if (newKey != "")
-            configProv.key = newKey;
-        else if (configProv.enabled)
-            delete configProv.key;
-        else
-            delete copy.providers[provId];
-
-        setConfig(copy);
+        if (configProv.key != newKey) {
+            if (newKey != "")
+                configProv.key = newKey;
+            else if (configProv.enabled)
+                delete configProv.key;
+            else
+                delete copy.providers[provId];
+    
+            setConfig(copy);
+        }
+        
         setAddProvKeyDialog(null);
     }
 
@@ -184,48 +190,59 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
         closeMenu();
     }
 
-    let modelList = models.map((m, i) => (
+    let modelList = models.length > 0 ? models.map((m, i) => (
         <MenuItem key={i} 
             selected={config.model.id == m.id}
             onClick={() => changeModel(m)}>{m.name}</MenuItem>
-    ));
+    )) : [
+        <MenuItem key={1} disabled>
+            <ListItemText
+                primary="Predeterminado (sin modelos)"
+                secondary={config.model.name} />
+        </MenuItem>
+    ];
     
-    let providerList = Object.values(providers ?? {}).map((provider, i) => {
-        /*
-        let modelList = Object.values(provider.models).map((model, j) => 
-            <ListItem key={i + "-" + j}>
-                <ListItemText primary={model.name}/>
-            </ListItem>
-        );*/
-
-        let configProv = config.providers[provider.id] ?? {};
-
-        let icon = <image 
-            src={"https://models.dev/logos/" + provider.id + ".svg"}
-            width={16}
-            height={16}/>;
-
-        let title = `${provider.name || "Desconocido"} (${provider.id})`;
+    let providerList = useMemo(() => {
+        if (!providersDialog)
+            return [];
         
-        let key = 
-            <SmallIconButton
-                title="Gestionar clave"
-                icon={KeyIcon}
-                disabled={!configProv.enabled && !configProv.enabled}
-                onClick={() => openAddProvKeyConfig(provider.id)}/>;
+        return catalog ? Object.values(catalog).map((provider, i) => {
+            /*
+            let modelList = Object.values(provider.models).map((model, j) => 
+                <ListItem key={i + "-" + j}>
+                    <ListItemText primary={model.name}/>
+                </ListItem>
+            );*/
 
-        let switchEn = 
-            <Switch
-                size="small"
-                checked={configProv.enabled}
-                onChange={e => toggleProvider(e, provider.id)}/>;
+            let configProv = config.providers[provider.id] ?? {};
 
-        return <li key={i}>
-            <ul>
-                <ListSubheader>{icon} {title} {key}{switchEn}</ListSubheader>
-            </ul>
-        </li>;
-    });
+            let icon = <img
+                src={"https://models.dev/logos/" + provider.id + ".svg"}
+                loading="lazy"
+                width={16}
+                height={16}
+                style={{ marginRight: 12 }} />;
+        
+            return <ListItem key={i} dense>
+                {icon}
+                <ListItemText
+                    primary={provider.name}
+                    secondary={provider.id} />
+                <SmallIconButton
+                    title="Gestionar clave"
+                    icon={KeyIcon}
+                    disabled={!configProv.key && !configProv.enabled}
+                    onClick={() => openAddProvKeyConfig(provider.id)} />
+                <Switch
+                    checked={configProv.enabled == true}
+                    onChange={e => toggleProvider(e, provider.id)} />
+            </ListItem>;
+        }) : [
+            <ListItem key={1}>
+                <p style={{textAlign: "center"}}><i>No hay proveedores disponibles</i></p>
+            </ListItem>
+        ];
+    }, [catalog, config.providers, providersDialog]);
 
     let toolList = getDefaultTools().map((t, i) => (
         <MenuItem key={i} 
@@ -315,19 +332,30 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
     }, [config]);
 
     useEffect(() => {
-        if (proxyError)
+        if (proxyError || catalog)
             return;
+        let cancelled = false;
 
-        getModels(config, providers)
-        .then(([newModels, provs]) => {
-            setModels(newModels);
-            setProviders(provs);
+        getCatalog(config)
+        .then(provs => {
+            if (!cancelled)
+                setCatalog(provs);
         })
         .catch(err => {
-            err.noRetry = true;
-            setError(err);
+            if (!cancelled) {
+                err.noRetry = true;
+                setError(err);
+            }
         });
-    }, [config, proxyError]);
+    }, [catalog, proxyError]);
+
+    useEffect(() => {
+        if (models.find(m => m.provider == config.model.provider && m.id == config.model.id))
+            return;
+
+        let defConfig = getDefaultConfig();
+        setConfig({...config, model: defConfig.model})
+    }, [models]);
 
     return (
         <div id="menu">
@@ -342,7 +370,7 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
                 open={anchorMenu}
                 onClose={closeMenu}
                 disableScrollLock={true}>
-                <MenuItem disabled={models.length == 0}
+                <MenuItem
                     onClick={openModel}>
                     <ListItemText primary="Modelo" secondary={config.model.name}/></MenuItem>
                 <MenuItem onClick={openTool}>Herramientas</MenuItem>
@@ -467,6 +495,7 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
                 <TextField
                     id="field-key-prov"
                     variant="outlined"
+                    type="password"
                     fullWidth
                     label={"Clave de " + addProvKeyDialog?.[0]}
                     onChange={e => setAddProvKeyDialog([addProvKeyDialog?.[0], e.target.value])}

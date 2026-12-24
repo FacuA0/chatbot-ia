@@ -23,6 +23,7 @@ function ModalBox({open, onClose, id, title, children}) {
     return <Modal
         open={open}
         onClose={onClose}
+        slotProps={{root: {id}}}
         aria-labelledby={id + "-title"}
         disableScrollLock={true}>
         <Box sx={boxStyle}>
