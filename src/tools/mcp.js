@@ -1,4 +1,4 @@
-import { Tool } from "./dummy_tool";
+import Tool from "./dummy_tool";
 
 export default class McpTool extends Tool {
     constructor(server, tool) {

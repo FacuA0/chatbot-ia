@@ -1,4 +1,4 @@
-import { Tool } from "./dummy_tool";
+import Tool from "./dummy_tool";
 import TurndownService from "turndown";
 
 export default class WebRequestTool extends Tool {

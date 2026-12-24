@@ -1,6 +1,7 @@
+import Tool from "./dummy_tool";
 import { readFile } from "../utils";
 
-export class ReadTool extends Tool {
+export default class ReadTool extends Tool {
     name = "read";
     description = "Read a file in the virtual file system.";
     parameters = {
@@ -25,21 +26,21 @@ export class ReadTool extends Tool {
     defaultEnabled = true;
 
     async execute(args, _config) {
-        if (typeof args.path != "string" || args.path.length < 2)
-            throw new Error("Invalid path (must be a string)");
+        if (typeof args.path != "string" || args.path.length == 0)
+            throw new Error("Invalid path (must be a non-empty string)");
         if (args.start != null && typeof args.start != "number")
             throw new Error("Invalid start (must be a number)");
-        if (args.length != null && typeof args.length == "number")
+        if (args.length != null && typeof args.length != "number")
             throw new Error("Invalid length (must be a number)");
 
         let file = await readFile(args.path, args.start ?? 0, args.length);
 
         if (file.type == "inode/directory") {
             return "Files in " + args.path + ":\n" + 
-                file.data.map([k, v] => ˋ- ${k}: ${v}\nˋ);
+                file.data.map(([name, handle]) => `- ${name}: ${handle instanceof FileSystemDirectoryHandle ? "directory" : "file"}\n`);
         }
 
-        let header = ˋFile: ${file.name} (type: ${file.type}, size: ${file.size} B)\n\nˋ;
+        let header = `File: ${file.name} (type: ${file.type}, size: ${file.size} B)\n\n`;
         let data = file.data instanceof Uint8Array ? file.data.join(" ") : file.data;
         
         return header + data;

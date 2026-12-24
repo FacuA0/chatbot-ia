@@ -1,4 +1,4 @@
-import { Tool } from "./dummy_tool";
+import Tool from "./dummy_tool";
 
 export default class ReadMcpResourcesTool extends Tool {
     name = "read_mcp_resources";

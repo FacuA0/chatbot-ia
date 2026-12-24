@@ -1,4 +1,4 @@
-import { Tool } from "./dummy_tool";
+import Tool from "./dummy_tool";
 
 export default class ManageMcpServersTool extends Tool {
     name = "manage_mcp_servers";

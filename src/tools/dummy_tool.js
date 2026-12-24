@@ -1,4 +1,4 @@
-export class Tool {
+export default class Tool {
     name = "dummy_tool";
     description = "Dummy tool";
     parameters = {

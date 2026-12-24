@@ -1,6 +1,8 @@
-export class Tool {
-    name = "dummy_tool";
-    description = "Dummy tool";
+import Tool from "./dummy_tool";
+
+export default class JsCodeTool extends Tool {
+    name = "js_code";
+    description = "Execute JavaScript code in an isolated environment with standard Web builtins.";
     parameters = {
         type: "object",
         properties: {},
