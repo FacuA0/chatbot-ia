@@ -5,10 +5,11 @@ import ManageMcpServersTool from "./tools/manage_mcp_servers";
 import ReadMcpResourcesTool from "./tools/read_mcp_resources";
 import ReadTool from "./tools/read";
 import WriteTool from "./tools/write";
+import JsCodeTool from "./tools/js_code";
 import McpTool from "./tools/mcp";
 import { getStreamedEvents } from "./utils";
 
-const defaultTools = [new CalculateNumbersTool(), new WebRequestTool(), new WebSearchTool(), new ManageMcpServersTool(), new ReadMcpResourcesTool(), new ReadTool(), new WriteTool()];
+const defaultTools = [new CalculateNumbersTool(), new WebRequestTool(), new WebSearchTool(), new ManageMcpServersTool(), new ReadMcpResourcesTool(), new ReadTool(), new WriteTool(), new JsCodeTool()];
 
 export function getTool(config, name, mcpRef) {
     let toolList = config ? getAvailableTools(config, mcpRef) : getAllTools(mcpRef);
@@ -100,8 +101,10 @@ async function processToolCall(config, mcpRef, call, extra) {
             msg = res.msg;
             attachs = { attachments: res.attachments };
         }
-        else
+        else {
+            console.error(call.function.name, "returned", res);
             throw new Error("Tool internally returned an invalid value.");
+        }
         
         return {
             msg,
