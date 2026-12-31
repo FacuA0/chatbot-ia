@@ -499,7 +499,32 @@ export async function getCatalog(config) {
     if (!res.ok)
         throw new Error(errorMessage((await res.text()).slice(0, 1024)));
 
-    return await res.json();
+    let json = await res.json();
+    
+    return Object.fromEntries(Object.values(json)
+        .map(val => [val.id, {
+            id: val.id,
+            name: val.name,
+            api: val.api,
+            npm: val.npm,
+            models: Object.fromEntries(Object.values(val.models)
+                .filter(m => {
+                    if (m.status == "deprecated")
+                        return false;
+    
+                    let api = m.provider?.npm ?? val.npm;
+                    return [API_OPENAI, API_OPENAI_COMPATIBLE].includes(api);
+                })
+                .map(m => [m.id, {
+                    id: m.id,
+                    name: m.name,
+                    provider: m.provider,
+                    cost: m.cost,
+                    modalities: m.modalities
+                }]))
+        }])
+        .filter(([, val]) => Object.entries(val.models).length > 0)
+    );
 }
 
 export function getModels(config, catalog) {
@@ -518,7 +543,7 @@ export function getModels(config, catalog) {
                 id: m.id,
                 name: m.name,
                 api: m.provider?.npm ?? prov.npm ?? API_OPENAI_COMPATIBLE,
-                endpoint: prov.api ?? DEFAULT_ENDPOINT,
+                endpoint: m.provider?.api ?? prov.api ?? DEFAULT_ENDPOINT,
                 attachments: m.modalities?.input ?? ["text"]
             }))
     );

@@ -201,42 +201,49 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
                 secondary={config.model.name} />
         </MenuItem>
     ];
+
+    let providers = useMemo(() => {
+        if (!catalog) return [];
+
+        return Object.values(catalog)
+            .sort((a, b) => a.name.localeCompare(b.name));
+    }, [catalog]);
     
     let providerList = useMemo(() => {
         if (!providersDialog)
             return [];
         
-        return catalog ? Object.values(catalog).map((provider, i) => {
-            /*
-            let modelList = Object.values(provider.models).map((model, j) => 
-                <ListItem key={i + "-" + j}>
-                    <ListItemText primary={model.name}/>
-                </ListItem>
-            );*/
-
-            let configProv = config.providers[provider.id] ?? {};
-
-            let icon = <img
-                src={"https://models.dev/logos/" + provider.id + ".svg"}
-                loading="lazy"
-                width={16}
-                height={16}
-                style={{ marginRight: 12 }} />;
-        
-            return <ListItem key={i} dense>
-                {icon}
-                <ListItemText
-                    primary={provider.name}
-                    secondary={provider.id} />
-                <SmallIconButton
-                    title="Gestionar clave"
-                    icon={KeyIcon}
-                    disabled={!configProv.key && !configProv.enabled}
-                    onClick={() => openAddProvKeyConfig(provider.id)} />
-                <Switch
-                    checked={configProv.enabled == true}
-                    onChange={e => toggleProvider(e, provider.id)} />
-            </ListItem>;
+        return catalog ? providers.map((provider, i) => {
+                /*
+                let modelList = Object.values(provider.models).map((model, j) => 
+                    <ListItem key={i + "-" + j}>
+                        <ListItemText primary={model.name}/>
+                    </ListItem>
+                );*/
+    
+                let configProv = config.providers[provider.id] ?? {};
+    
+                let icon = <img
+                    src={"https://models.dev/logos/" + provider.id + ".svg"}
+                    loading="lazy"
+                    width={16}
+                    height={16}
+                    style={{ marginRight: 12 }} />;
+            
+                return <ListItem key={i} dense>
+                    {icon}
+                    <ListItemText
+                        primary={provider.name}
+                        secondary={provider.id} />
+                    <SmallIconButton
+                        title="Gestionar clave"
+                        icon={KeyIcon}
+                        disabled={!configProv.key && !configProv.enabled}
+                        onClick={() => openAddProvKeyConfig(provider.id)} />
+                    <Switch
+                        checked={configProv.enabled == true}
+                        onChange={e => toggleProvider(e, provider.id)} />
+                </ListItem>;
         }) : [
             <ListItem key={1}>
                 <p style={{textAlign: "center"}}><i>No hay proveedores disponibles</i></p>
@@ -491,13 +498,13 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
                 open={addProvKeyDialog != null}
                 onClose={closeAddProvKeyConfig}
                 id="add-prov-key-config"
-                title={"Añadir clave de " + addProvKeyDialog?.[0]}>
+                title={"Añadir clave de " + (catalog?.[addProvKeyDialog?.[0]]?.name ?? addProvKeyDialog?.[0])}>
                 <TextField
                     id="field-key-prov"
                     variant="outlined"
                     type="password"
                     fullWidth
-                    label={"Clave de " + addProvKeyDialog?.[0]}
+                    label={"Clave de " + (catalog?.[addProvKeyDialog?.[0]]?.name ?? addProvKeyDialog?.[0])}
                     onChange={e => setAddProvKeyDialog([addProvKeyDialog?.[0], e.target.value])}
                     value={addProvKeyDialog?.[1]}/>
             </ModalBox>
