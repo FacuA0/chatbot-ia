@@ -3,14 +3,13 @@ import ChatList from './components/ChatList'
 import TopMenu from './components/TopMenu'
 import MessageList from './components/MessageList'
 import InputBar from './components/InputBar'
-import AlertDialog from './components/AlertDialog'
 import ElicitationForm from './components/ElicitationForm'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 import './App.css'
 import { processToolCalls, McpServers } from "./tools"
 import { generateFakeAnswer, getConfig, saveConfig, queryAI,
-    checkPublicProxy, setVariedInterval, newChat, closeDB,
+    checkProxy, setVariedInterval, newChat, closeDB,
     getChatMessages, storeNewMessage, deleteMessages } from './utils'
 
 function App() {
@@ -22,7 +21,6 @@ function App() {
     const [messageList, setMessageList] = useState([]);
     const [highlight, setHighlight] = useState(null);
     const [edition, setEdition] = useState(null);
-    const [proxyAlert, setProxyAlert] = useState(false);
     const [proxyBanner, setProxyBanner] = useState(false);
     const [elicitation, setElicitation] = useState(null);
     const elicitQueue = useRef(null);
@@ -36,7 +34,7 @@ function App() {
     const messageListRef = useRef(messageList);
 
     function setGlobalError(error) {
-        if (error.message.includes("/corsdemo")) {
+        if (error.proxy) {
             setProxyBanner(true);
         }
         else {
@@ -263,7 +261,7 @@ function App() {
         }
         catch (err) {
             cancelUpdates();
-            if (err.toString().includes("/corsdemo")) {
+            if (err.proxy) {
                 setProxyBanner(true);
             }
             else if (!err.toString().includes("AbortError")) {
@@ -304,32 +302,7 @@ function App() {
         }
         pendingRef.current = null;
     }
-
-    async function recheckProxy() {
-        if (await checkPublicProxy()) {
-            setProxyBanner(false);
-            proxyCheckRef.current?.abort?.();
-            proxyCheckRef.current = null;
-        }
-    }
-
-    function goToEnableProxy() {
-        open("https://cors-anywhere.herokuapp.com/corsdemo");
-        if (proxyCheckRef.current)
-            return;
-
-        document.addEventListener("visibilitychange", change);
-        function change() {
-            if (document.visibilityState != 'visible')
-                return;
-
-            let abort = new AbortController();
-            proxyCheckRef.current = abort;
-            setVariedInterval(recheckProxy, abort.signal, 500, [3000, 12000], [8000, 60000], [20000, 10 * 60 * 1000]);
-            document.removeEventListener("visibilitychange", change);
-        }
-    }
-
+    
     async function createElicitationForm(name, url, requests) {
         if (elicitQueue.current) {
             await new Promise(res => {
@@ -359,15 +332,36 @@ function App() {
 
         return data;
     }
-    
+
+    function cleanProxyCheck() {
+        proxyCheckRef.current?.abort?.();
+        proxyCheckRef.current = null;
+    }
+
+    async function recheckProxy() {
+        if (await checkProxy()) {
+            setProxyBanner(false);
+            cleanProxyCheck();
+        }
+    }
+
+    function setProxyChecking() {
+        if (proxyCheckRef.current)
+            return;
+
+        let abort = new AbortController();
+        proxyCheckRef.current = abort;
+        setVariedInterval(recheckProxy, abort.signal, cleanProxyCheck, 1500, [3000, 12000], [8000, 60000], [20000, 10 * 60 * 1000]);
+    }
+
     const bannerDiv = proxyBanner ? <Alert 
         severity='info' 
         action={
-            <Button color="inherit" size="small" onClick={goToEnableProxy}>
-                Ir al sitio
+            <Button color="inherit" size="small" onClick={recheckProxy}>
+                Reintentar
             </Button>
         }>
-        El proxy público está deshabilitado. Vuelva a habilitar el acceso en su sitio.
+        El proxy se encuentra inaccesible. Vuelva a intentarlo en unos momentos o configure otro.
     </Alert> : null;
 
     const actions = useMemo(() => (
@@ -379,16 +373,18 @@ function App() {
     useEffect(() => (messageListRef.current = messageList, undefined), [messageList]);
 
     useEffect(() => {
-        if (location.hostname != "localhost") {
-            checkPublicProxy().then(active => {
-                if (!active) {
-                    setProxyBanner(true);
-                    setProxyAlert(true);
-                }
-            });
-        }
-    }, []);
-
+        checkProxy().then(active => {
+            if (!active) {
+                setProxyBanner(true);
+                setProxyChecking();
+            }
+            else {
+                setProxyBanner(false);
+                cleanProxyCheck();
+            }
+        });
+    }, [config.proxy]);
+    
     useEffect(() => {
         mcpRef.current.initializeMcp(config);
         return () => mcpRef.current.cleanMcp(config);
@@ -427,20 +423,6 @@ function App() {
                 generating={generation != null}
                 canAttach={config.model.attachments}
                 edition={edition}/>
-            <AlertDialog 
-                open={proxyAlert}
-                setOpen={setProxyAlert}
-                title="Es necesario habilitar el proxy público"
-                content={<>
-                    Este sitio utiliza un servidor intermediario (proxy) para poder usar servicios de IA y poder acceder a la mayoría de sitios de Internet.
-                    Dado que es un servicio abierto y, con el fin de reducir abusos, este proxy requiere habilitar el acceso manualmente para este dispositivo.<br/><br/>
-                    Para hacerlo, acceda al sitio y haga click en el botón "Request temporary access to the demo server"<br/><br/></>}
-                okText="Hecho">
-                <Button variant="contained" 
-                    onClick={goToEnableProxy}>
-                    Acceder al sitio
-                </Button>
-            </AlertDialog>
             <ElicitationForm elicitData={elicitation}/>
         </main>
     );

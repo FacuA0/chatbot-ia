@@ -125,15 +125,22 @@ async function queryOpenAIEndpoint(chat, config, mcpRef, updateCurrent, abort) {
         "Authorization": "Bearer " + configProv.key
     } : {};
 
-    let res = await fetch(config.proxy + config.model.endpoint + "/responses", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            ...auth
-        },
-        body: JSON.stringify(opts),
-        signal: abort
-    });
+    let res;
+    try {
+        res = await fetch(config.proxy + config.model.endpoint + "/responses", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                ...auth
+            },
+            body: JSON.stringify(opts),
+            signal: abort
+        });
+    }
+    catch (e) {
+        e.proxy = true;
+        throw e;
+    }
 
     if (!res.ok) {
         let body = await res.json();
@@ -329,15 +336,22 @@ async function queryOpenAICompatEndpoint(chat, config, mcpRef, updateCurrent, ab
         "Authorization": "Bearer " + configProv.key
     } : {};
 
-    let res = await fetch(config.proxy + config.model.endpoint + "/chat/completions", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            ...auth
-        },
-        body: JSON.stringify(opts),
-        signal: abort
-    });
+    let res;
+    try {
+        res = await fetch(config.proxy + config.model.endpoint + "/chat/completions", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                ...auth
+            },
+            body: JSON.stringify(opts),
+            signal: abort
+        });
+    }
+    catch (e) {
+        e.proxy = true;
+        throw e;
+    }
 
     if (!res.ok) {
         let body = await res.text();
@@ -495,7 +509,15 @@ export async function generateFakeAnswer(text, updateCurrent, abort) {
 }
 
 export async function getCatalog(config) {
-    let res = await fetch(config.proxy + "https://models.dev/api.json");
+    let res;
+    try {
+        res = await fetch(config.proxy + "https://models.dev/api.json");
+    }
+    catch (e) {
+        e.proxy = true;
+        throw e;
+    }
+    
     if (!res.ok)
         throw new Error(errorMessage((await res.text()).slice(0, 1024)));
 
@@ -613,9 +635,43 @@ export function saveConfig(config) {
     localStorage.setItem("chatbot-ia.config", JSON.stringify(config));
 }
 
-export async function checkPublicProxy() {
-    return (await fetch(DEFAULT_PUBLIC_PROXY)).ok;
+export async function checkProxy(config) {
+    return (await fetch(config.proxy)).ok;
 }
+/*
+export async function fetchProxy(config, url, options) {
+    let newUrl;
+    try {
+        newUrl = new URL(config.proxy + url);
+        if (newUrl.username || newUrl.password)
+            throw new TypeError("URL contains embedded credentials.");
+    }
+    catch (e) {
+        throw e;
+    }
+
+    if (options?.body != null) {
+        if (typeof options.body != "string" &&
+          !(options.body instanceof ArrayBuffer || 
+            options.body instanceof Blob || 
+            options.body instanceof DataView || 
+            options.body instanceof File || 
+            options.body instanceof FormData || 
+            options.body instanceof Uint8Array || 
+            options.body instanceof URLSearchParams || 
+            options.body instanceof ReadableStream))
+            throw new TypeError("Invalid body property");
+    }
+
+    try {
+        return await fetch(newUrl.href, options);
+    }
+    catch (e) {
+        if (e instanceof TypeError) {
+            let url = new URL(config.proxy + url);
+        }
+    }
+}*/
 
 export function newChat() {
     let chats = getChats();
@@ -1075,7 +1131,7 @@ export function calculateSize(bytes) {
     return size + units[ind];
 }
 
-export function setVariedInterval(func, signal, start, ...times) {
+export function setVariedInterval(func, signal, cleanup, start, ...times) {
     setTimeout(async () => {
         if (signal?.aborted)
             return;
@@ -1088,6 +1144,8 @@ export function setVariedInterval(func, signal, start, ...times) {
             if (signal?.aborted)
                 break;
         }
+
+        cleanup?.();
     }, start);
 }
 

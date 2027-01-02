@@ -29,10 +29,12 @@ main {
   flex: 1;
   overflow-y: auto;
   scroll-behavior: smooth;
+  display: flex;
+  flex-direction: column;
 }
 
 #new-chat {
-  height: 100%;
+  flex: 1;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -43,11 +45,6 @@ main {
 #new-chat p {
   text-align: center;
   padding: 0 1em;
-}
-
-#msg-error {
-  color: red;
-  font-weight: bold;
 }
 
 /*

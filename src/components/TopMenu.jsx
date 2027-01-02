@@ -354,6 +354,8 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
                 setError(err);
             }
         });
+
+        return () => (cancelled = true);
     }, [catalog, proxyError]);
 
     useEffect(() => {

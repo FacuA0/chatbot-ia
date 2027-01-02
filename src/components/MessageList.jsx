@@ -142,10 +142,10 @@ function MessageList({msgList, currentMsg, error, generating, actions, highlight
 
     return (
         <div id="message-list" ref={listRef}>
-            {newChat}
             {messageList}
             {curMsg}
             {errorMsg}
+            {newChat}
         </div>
     );
 }
