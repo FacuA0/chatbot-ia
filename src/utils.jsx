@@ -4,7 +4,7 @@ const API_OPENAI_COMPATIBLE = "@ai-sdk/openai-compatible";
 const API_OPENAI = "@ai-sdk/openai";
 
 const DEFAULT_ENDPOINT = "https://api.kilo.ai/api/gateway";
-const DEFAULT_PUBLIC_PROXY = "https://cors-anywhere.herokuapp.com/";
+const DEFAULT_PUBLIC_PROXY = "https://la-casita-de-facu.mooo.com:5174/";
 
 export async function queryAI(chat, config, mcpRef, updateCurrent, abort) {
     if (config.model.api == API_OPENAI_COMPATIBLE) {
@@ -636,7 +636,13 @@ export function saveConfig(config) {
 }
 
 export async function checkProxy(config) {
-    return (await fetch(config.proxy)).ok;
+    try {
+        return (await fetch(config.proxy)).ok;
+    }
+    catch (e) {
+        console.warn("Inaccessible proxy", e);
+        return false;
+    }
 }
 /*
 export async function fetchProxy(config, url, options) {

@@ -13,7 +13,7 @@ let cert, priv;
 const myUrl = prod ? "https://la-casita-de-facu.mooo.com:5174/" : "http://localhost:5174/";
 
 if (prod) {
-    if (!cert || !priv) {
+    if (!certArg || !privArg) {
         console.error("Error: Production option passed but no certificate args.");
         process.exit(1);
     }
@@ -27,7 +27,7 @@ if (prod) {
 const server = createServer((req, res) => {
     let startedRes = false;
 
-    if (prod && ["http://localhost:5173", "https://facua0.github.io"].includes(req.headers.origin)) {
+    if (prod && !["http://localhost:5173", "https://facua0.github.io"].includes(req.headers.origin)) {
         res.writeHead(400);
         res.end();
         return;
@@ -41,6 +41,12 @@ const server = createServer((req, res) => {
 
     if (req.method === "OPTIONS") {
         res.writeHead(204);
+        res.end();
+        return;
+    }
+    
+    if (req.method === "GET" && req.url === "/") {
+        res.writeHead(200);
         res.end();
         return;
     }

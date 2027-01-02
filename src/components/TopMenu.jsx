@@ -214,36 +214,36 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
             return [];
         
         return catalog ? providers.map((provider, i) => {
-                /*
-                let modelList = Object.values(provider.models).map((model, j) => 
-                    <ListItem key={i + "-" + j}>
-                        <ListItemText primary={model.name}/>
-                    </ListItem>
-                );*/
-    
-                let configProv = config.providers[provider.id] ?? {};
-    
-                let icon = <img
-                    src={"https://models.dev/logos/" + provider.id + ".svg"}
-                    loading="lazy"
-                    width={16}
-                    height={16}
-                    style={{ marginRight: 12 }} />;
-            
-                return <ListItem key={i} dense>
-                    {icon}
-                    <ListItemText
-                        primary={provider.name}
-                        secondary={provider.id} />
-                    <SmallIconButton
-                        title="Gestionar clave"
-                        icon={KeyIcon}
-                        disabled={!configProv.key && !configProv.enabled}
-                        onClick={() => openAddProvKeyConfig(provider.id)} />
-                    <Switch
-                        checked={configProv.enabled == true}
-                        onChange={e => toggleProvider(e, provider.id)} />
-                </ListItem>;
+            /*
+            let modelList = Object.values(provider.models).map((model, j) => 
+                <ListItem key={i + "-" + j}>
+                    <ListItemText primary={model.name}/>
+                </ListItem>
+            );*/
+
+            let configProv = config.providers[provider.id] ?? {};
+
+            let icon = <img
+                src={"https://models.dev/logos/" + provider.id + ".svg"}
+                loading="lazy"
+                className="prov-icon"
+                width={16}
+                height={16}/>;
+        
+            return <ListItem key={i} dense>
+                {icon}
+                <ListItemText
+                    primary={provider.name}
+                    secondary={provider.id} />
+                <SmallIconButton
+                    title="Gestionar clave"
+                    icon={KeyIcon}
+                    disabled={!configProv.key && !configProv.enabled}
+                    onClick={() => openAddProvKeyConfig(provider.id)} />
+                <Switch
+                    checked={configProv.enabled == true}
+                    onChange={e => toggleProvider(e, provider.id)} />
+            </ListItem>;
         }) : [
             <ListItem key={1}>
                 <p style={{textAlign: "center"}}><i>No hay proveedores disponibles</i></p>
@@ -440,7 +440,7 @@ function TopMenu({config, proxyError, mcpRef, setConfig, setError, exportChat}) 
                     value={config.proxy}/>
                 
                 <Button variant="text" 
-                    onClick={() => changeProxyConfig("https://cors-anywhere.herokuapp.com/")}>
+                    onClick={() => changeProxyConfig("https://la-casita-de-facu.mooo.com:5174/")}>
                     Usar proxy público
                 </Button>
                 {location.hostname == "localhost" ? <Button variant="text" 

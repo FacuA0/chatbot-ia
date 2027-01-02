@@ -339,7 +339,7 @@ function App() {
     }
 
     async function recheckProxy() {
-        if (await checkProxy()) {
+        if (await checkProxy(config)) {
             setProxyBanner(false);
             cleanProxyCheck();
         }
@@ -373,7 +373,7 @@ function App() {
     useEffect(() => (messageListRef.current = messageList, undefined), [messageList]);
 
     useEffect(() => {
-        checkProxy().then(active => {
+        checkProxy(config).then(active => {
             if (!active) {
                 setProxyBanner(true);
                 setProxyChecking();

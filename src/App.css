@@ -360,3 +360,11 @@ a.action-link:active {
     margin-top: 2px;
     margin-bottom: 2px;
 }
+
+.prov-icon {
+    margin-right: 12px;
+    
+    @media (prefers-color-scheme: dark) {
+        filter: invert();
+    }
+}
